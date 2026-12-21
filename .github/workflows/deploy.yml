@@ -23,15 +23,15 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - run: npm ci
-      - name: Tests (unit, integration, Worker in the Cloudflare runtime)
-        run: npm test
-        env: { WRANGLER_SEND_METRICS: 'false' }
       - name: Build the website
         run: npm run build
         env:
           VITE_RELEASES_REPO: ${{ github.repository }}
           TWA_PACKAGE: ${{ vars.TWA_PACKAGE }}
           TWA_SHA256: ${{ vars.TWA_SHA256 }}
+      - name: Tests (unit, integration, Worker in the Cloudflare runtime)
+        run: npm test
+        env: { WRANGLER_SEND_METRICS: 'false' }
       - name: Database migrations
         uses: cloudflare/wrangler-action@v3
         with:

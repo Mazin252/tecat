@@ -25,8 +25,9 @@ jobs:
         with: { node-version: 22, cache: npm }
       - run: npm ci
       - run: npm run typecheck
-      - run: npm test
+      # The Worker tests need the built website in dist/.
       - run: npm run build
+      - run: npm test
       - name: npm dependency audit
         run: npm audit --omit=dev --audit-level=high
       - name: Rust dependency audit

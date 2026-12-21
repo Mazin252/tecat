@@ -3,10 +3,11 @@ import { getState, setState, toast } from '../core/store';
 import { cleanText } from '../core/validate';
 import type { Playlist, Track } from './types';
 
-export function createPlaylist(name: string, tracks: Track[] = [], remoteId?: string): Playlist {
-  const p: Playlist = { id: crypto.randomUUID(), name: cleanText(name, 80) || 'New playlist', tracks, createdAt: Date.now(), remoteId };
+/** With `remoteId` the playlist follows that YouTube Music playlist (see importer.ts). */
+export function createPlaylist(name: string, tracks: Track[] = [], remoteId?: string, quiet = false): Playlist {
+  const p: Playlist = { id: crypto.randomUUID(), name: cleanText(name, 80) || 'New playlist', tracks, createdAt: Date.now(), ...(remoteId && { remoteId, remoteTracks: tracks.map((t) => t.id), syncedAt: Date.now() }) };
   setState((s) => ({ playlists: [p, ...s.playlists] }));
-  toast('Playlist created', p.name, 'success');
+  if (!quiet) toast('Playlist created', p.name, 'success');
   return p;
 }
 

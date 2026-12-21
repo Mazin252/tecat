@@ -25,6 +25,7 @@ export function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle:
   const discordUser = useApp((s) => s.discord.user);
   const discordStatus = useApp((s) => s.discord.status);
   useApp((s) => s.settings.displayName);
+  const me = useApp((s) => s.cloud.me?.user ?? null);
   const g = useApp((s) => ({ status: s.google.status, user: s.google.user, liked: s.google.liked.length }));
 
   return (
@@ -125,10 +126,10 @@ export function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle:
           }}
           aria-label="Settings and profile"
         >
-          <Avatar src={g.user?.avatar ?? avatarUrl(discordUser)} name={displayName()} size={36} />
+          <Avatar src={me?.avatar ?? g.user?.avatar ?? avatarUrl(discordUser)} name={displayName()} size={36} />
           <span className="pc-text">
             <span className="pc-name">{displayName()}</span>
-            <span className="pc-sub">{g.status === 'connected' ? 'Google account' : g.user ? 'Google · reconnect' : discordStatus === 'connected' ? 'Discord connected' : 'Not signed in'}</span>
+            <span className="pc-sub">{me ? 'Signed in' : g.status === 'connected' ? 'Google account' : g.user ? 'Google · reconnect' : discordStatus === 'connected' ? 'Discord connected' : 'Not signed in'}</span>
           </span>
           <ISettings size={18} />
         </a>

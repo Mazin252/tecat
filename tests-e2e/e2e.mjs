@@ -22,6 +22,13 @@ const browserPath =
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.svg': 'image/svg+xml' };
 const server = createServer(async (req, res) => {
   const path = decodeURIComponent(new URL(req.url, 'http://x').pathname);
+  if (path === '/api/music') {
+    // The public YouTube Music catalogue is stubbed; its own tests are in tests/ytmusic.test.ts.
+    const t = { id: 'yt:cccccccccc1', source: 'youtube', videoId: 'cccccccccc1', title: 'Chart Song', artist: 'Chart Artist', durationSec: 200 };
+    const p = { id: 'OLAK5uy_abcdefghijkl', title: 'New Album', owner: 'Sample Artist', year: new Date().getFullYear() };
+    res.writeHead(200, { 'content-type': 'application/json' });
+    return res.end(JSON.stringify({ id: 'PLc', title: 'Charts', owner: '', tracks: [t], removed: 0, truncated: false, songs: [t], artists: [], playlists: [p], albums: [p], singles: [p], info: { id: 'UC' + 'c'.repeat(22), name: 'Sample Artist' } }));
+  }
   let file = join(dist, path);
   if (!extname(file)) file = join(file, 'index.html');
   try {
@@ -70,8 +77,10 @@ try {
   await a.waitForSelector('.shell');
   await a.waitForSelector('#splash', { state: 'detached', timeout: 5000 }).catch(() => undefined);
   check('Home renders', await a.locator('.page-title').isVisible(), `${Date.now() - t0} ms to interactive shell`);
+  await a.waitForSelector('text=Chart Song', { timeout: 8000 });
+  check('Trending, albums and new releases show without signing in', (await a.textContent('.page')).includes('New Album'));
   await a.waitForTimeout(400);
-  await a.screenshot({ path: join(shots, 'home.png') });
+  await a.screenshot({ path: join(shots, 'home.png'), fullPage: true });
 
   const heap = await a.evaluate(() => performance.memory?.usedJSHeapSize ?? null);
   check('JS heap after launch measured', heap !== null, heap ? `${(heap / 1048576).toFixed(1)} MB` : 'not exposed');

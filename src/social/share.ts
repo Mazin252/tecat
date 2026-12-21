@@ -5,7 +5,7 @@ import { postToWebhook } from './discord';
 
 export const trackUrl = (t: Track) => (t.videoId ? `https://music.youtube.com/watch?v=${t.videoId}` : undefined);
 export const playlistUrl = (id: string) => `https://music.youtube.com/playlist?list=${id}`;
-export const artistUrl = (id: string) => `https://www.youtube.com/channel/${id}`;
+export const artistUrl = (id: string) => `https://music.youtube.com/channel/${id}`;
 
 export async function copyText(text: string, label = 'Link copied') {
   try {

@@ -99,7 +99,7 @@ export interface AppState {
   playlists: Playlist[];
   history: HistoryEntry[];
   profileId: string;
-  secrets: { ytApiKey: boolean; webhook: boolean };
+  secrets: { webhook: boolean };
   discord: { status: ConnStatus; user: DiscordUser | null; guilds: DiscordGuild[]; error: string | null; expiresAt: number | null };
   google: GoogleState;
   panelView: 'auto' | 'nowplaying' | 'activity';
@@ -185,7 +185,7 @@ function initial(): AppState {
     playlists: loadArr('playlists'),
     history: loadArr('history'),
     profileId: profileId(),
-    secrets: { ytApiKey: false, webhook: false },
+    secrets: { webhook: false },
     discord: { status: 'disconnected', user: null, guilds: [], error: null, expiresAt: null },
     google: { status: 'disconnected', user: null, playlists: [], liked: [], artists: [], error: null, remembered: localStorage.getItem(LS + 'googleRemembered') === '1' },
     panelView: 'auto',
@@ -298,5 +298,5 @@ export function updateSettings(p: Partial<Settings>) {
 
 export function displayName(): string {
   const s = state;
-  return s.settings.displayName || s.google.user?.name || s.discord.user?.global_name || s.discord.user?.username || 'Listener';
+  return s.settings.displayName || s.cloud.me?.user?.name || s.google.user?.name || s.discord.user?.global_name || s.discord.user?.username || 'Listener';
 }

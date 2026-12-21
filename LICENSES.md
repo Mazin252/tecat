@@ -9,6 +9,9 @@ Tecat is released under the MIT licence and is completely free.
 | scheduler | 0.28.0 | MIT |
 | @tauri-apps/api | 2.13.0 | Apache-2.0 OR MIT |
 | ws (relay server) | 8.23.3 | MIT |
+| better-auth (accounts server) | 1.7.31 | MIT |
+| youtubei.js (YouTube.js, music catalogue) | 18.3.0 | MIT |
+| fflate (reads Takeout ZIP files) | 0.8.4 | MIT |
 
 ## Build and test tools
 vite 8.4.4 (MIT), @vitejs/plugin-react 6.3.1 (MIT), typescript 7.0.2 (Apache-2.0), vitest 5.1.2 (MIT), playwright-core (Apache-2.0), @tauri-apps/cli (Apache-2.0 OR MIT).

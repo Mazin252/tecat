@@ -2,7 +2,7 @@
 # Repository secrets needed (Settings → Secrets and variables → Actions):
 #   CLOUDFLARE_API_TOKEN   (Cloudflare dashboard → My Profile → API Tokens → "Edit Cloudflare Workers" template + D1 edit)
 #   CLOUDFLARE_ACCOUNT_ID
-# OAuth keys and TOKEN_KEY live in Cloudflare as Worker secrets (set once with `npm run cloud:setup`).
+# OAuth keys and BETTER_AUTH_SECRET live in Cloudflare as Worker secrets (set once with `npm run cloud:setup`).
 # Optional repository variables: TWA_PACKAGE, TWA_SHA256 (Android app link verification).
 name: deploy
 

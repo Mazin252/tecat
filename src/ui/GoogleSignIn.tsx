@@ -9,8 +9,9 @@ import { copyText } from '../social/share';
 import { isNativeApp } from '../core/platform';
 
 /**
- * "Sign in with Google". Google only shows its sign-in window to apps that have
- * their own OAuth client ID. If this copy of Tecat has none yet, the button opens
+ * "Sign in with Google". On the Tecat server this only signs you in; without a
+ * server it connects the YouTube Music library in this browser. Google only shows
+ * its sign-in window to apps that have their own OAuth client ID. If this copy of Tecat has none yet, the button opens
  * a short guide to create one (free) and paste it — then signs in straight away.
  */
 export function GoogleSignInButton({ wide }: { wide?: boolean }) {
@@ -85,7 +86,7 @@ export function GoogleSetupGuide({ onClose }: { onClose: () => void }) {
         </button>
       </form>
       {id && !valid && <p className="warn small">That doesn’t look like a client ID yet — it should end with .apps.googleusercontent.com</p>}
-      <p className="muted small">Tecat only asks Google for read-only access to your YouTube library. The ID is stored on this device; you can change it in Settings → Advanced.</p>
+      <p className="muted small">Tecat only asks Google for read-only access to your YouTube Music library. The ID is stored on this device; you can change it in Settings → Advanced.</p>
     </Modal>
   );
 }

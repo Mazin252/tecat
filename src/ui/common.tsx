@@ -252,3 +252,6 @@ export function Modal({ title, onClose, children, width = 440 }: { title: string
     document.body,
   );
 }
+
+/** "1 song", "2 songs", "1,204 songs". */
+export const count = (n: number, one: string) => `${n.toLocaleString()} ${one}${n === 1 ? '' : 's'}`;

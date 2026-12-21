@@ -7,7 +7,7 @@
   "type": "module",
   "scripts": {
     "build": "tsc --noEmit -p tsconfig.json && vite build && node scripts/postbuild.mjs",
-    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p worker/tsconfig.json",
+    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p worker/tsconfig.json && tsc --noEmit -p tsconfig.api.json",
     "test": "vitest run",
     "cloud:setup": "node scripts/cloud-setup.mjs",
     "deploy": "npm run build && wrangler d1 migrations apply tecat --remote && wrangler deploy",
@@ -20,9 +20,12 @@
   },
   "dependencies": {
     "@tauri-apps/api": "^2.13.0",
+    "better-auth": "^1.7.31",
+    "fflate": "^0.8.4",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "ws": "^8.23.3"
+    "ws": "^8.23.3",
+    "youtubei.js": "^18.3.0"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^5.20261216.1",

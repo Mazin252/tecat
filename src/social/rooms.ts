@@ -11,7 +11,7 @@ import {
   type Member, type RoomEvent, type RoomState,
 } from './roomModel';
 import { roomHooks } from './roomBridge';
-import { isServerMode } from '../core/server';
+import { isServerMode, serverMe } from '../core/server';
 import { loadRoomTrack } from '../music/controller';
 import { engine } from '../music/engine';
 import { updatePresence } from './presence';
@@ -146,7 +146,7 @@ function start(code: string, initial: RoomState | null) {
   leaveRoom(true);
   const s = getState();
   // Own relay if set; otherwise the Tecat cloud relay when hosted; otherwise this device only.
-  const relay = s.settings.relayUrl && isRelayUrl(s.settings.relayUrl) ? s.settings.relayUrl : isServerMode() ? `${location.origin.replace(/^http/, 'ws')}/api/rooms/ws` : '';
+  const relay = s.settings.relayUrl && isRelayUrl(s.settings.relayUrl) ? s.settings.relayUrl : isServerMode() ? (serverMe()?.rooms ?? `${location.origin.replace(/^http/, 'ws')}/api/rooms/ws`) : '';
   setState({ room: initial ?? { ...createRoom(code, me(), 'Joining…', Date.now()), hostId: '' }, roomStatus: initial ? 'connected' : 'waiting', roomTransport: relay ? 'relay' : 'local', roomError: null });
   loadedUid = null;
   const connect = () => {

@@ -6,6 +6,7 @@ export interface Track {
   source: TrackSource;
   title: string;
   artist: string;
+  album?: string;
   artwork?: string;
   durationSec?: number;
   videoId?: string;
@@ -29,8 +30,12 @@ export interface Playlist {
   name: string;
   tracks: Track[];
   createdAt: number;
-  /** Set when imported from a YouTube playlist. */
+  /** The YouTube Music playlist this one follows (kept in sync). */
   remoteId?: string;
+  /** Songs the online playlist had at the last sync, to tell its changes from yours. */
+  remoteTracks?: string[];
+  syncedAt?: number;
+  syncError?: string;
 }
 
 export interface HistoryEntry {
@@ -43,7 +48,6 @@ export interface SearchResults {
   tracks: Track[];
   artists: ArtistSummary[];
   playlists: PlaylistSummary[];
-  nextPageToken?: string;
 }
 
 export interface ArtistSummary {
@@ -59,4 +63,5 @@ export interface PlaylistSummary {
   owner: string;
   artwork?: string;
   count?: number;
+  year?: number;
 }

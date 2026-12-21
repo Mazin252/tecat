@@ -118,7 +118,7 @@ export function PlayerBar({ onQueue, queueOpen }: { onQueue: () => void; queueOp
           </>
         ) : (
           <div className="pb-empty">
-            <IWave size={18} /> Nothing playing — search or paste a YouTube link
+            <IWave size={18} /> Nothing playing — search or paste a YouTube Music link
           </div>
         )}
       </div>

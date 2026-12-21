@@ -1,14 +1,16 @@
-import { GoogleSignInButton } from '../GoogleSignIn';
+import { ImportMusicModal, ImportOptions } from '../ImportMusic';
 import { useState } from 'react';
 import { useApp } from '../../core/store';
 import { useLocation, navigate } from '../router';
-import { Artwork, Empty, SectionHead, openMenuAt, Modal } from '../common';
+import { count, Artwork, Empty, SectionHead, openMenuAt, Modal } from '../common';
 import { TrackList } from '../TrackList';
 import { createPlaylist, deletePlaylist, removeFromPlaylist, renamePlaylist, clearHistory } from '../../music/library';
 import { playTracks, addToQueue } from '../../music/controller';
 import { connectGoogle, loadGoogle } from '../../music/google';
+import { syncNow } from '../../music/importer';
+import { playlistUrl } from '../../social/share';
 import { PlaylistCards } from './Music';
-import { IPlay, IPlus, IMore, IEdit, ITrash, IShuffle, IHeart, IYouTube, IClock } from '../Icons';
+import { IPlay, IPlus, IMore, IEdit, ITrash, IShuffle, IHeart, IClock, IUpload, IRepeat, IExternal } from '../Icons';
 import { cls, timeAgo } from '../util';
 
 type Tab = 'playlists' | 'favorites' | 'history' | 'youtube';
@@ -26,7 +28,7 @@ export default function Library() {
       <div className="tabs" role="tablist">
         {(
           [
-            ['youtube', 'YouTube library'],
+            ['youtube', 'YouTube Music'],
             ['playlists', 'Playlists'],
             ['favorites', 'Favorites'],
             ['history', 'History'],
@@ -47,6 +49,7 @@ export default function Library() {
 
 function Playlists() {
   const playlists = useApp((s) => s.playlists);
+  const [importing, setImporting] = useState(false);
   return (
     <section>
       <div className="card-row wrap">
@@ -57,14 +60,22 @@ function Playlists() {
           <span className="card-title">New playlist</span>
           <span className="card-sub">Stored on this device</span>
         </button>
+        <button className="card new-card" onClick={() => setImporting(true)}>
+          <span className="card-art new-art">
+            <IUpload size={28} />
+          </span>
+          <span className="card-title">Import</span>
+          <span className="card-sub">Playlist link or Takeout file</span>
+        </button>
         {playlists.map((p, i) => (
           <button key={p.id} className="card" onClick={() => navigate(`/library?playlist=${p.id}`)} style={{ animationDelay: `${i * 30}ms` }}>
             <Mosaic tracks={p.tracks} seed={p.name} />
             <span className="card-title">{p.name}</span>
-            <span className="card-sub">{p.tracks.length} songs{p.remoteId ? ' · from YouTube' : ''}</span>
+            <span className="card-sub">{count(p.tracks.length, 'song')}{p.remoteId ? ' · synced' : ''}</span>
           </button>
         ))}
       </div>
+      {importing && <ImportMusicModal onClose={() => setImporting(false)} />}
     </section>
   );
 }
@@ -119,9 +130,11 @@ function YouTubeAccount() {
   const g = useApp((s) => s.google);
   if (g.status !== 'connected' && !g.liked.length && !g.playlists.length)
     return (
-      <Empty icon={<IYouTube size={28} />} title="Bring in your YouTube music" body={g.error ?? 'Sign in with Google (read-only) and your liked songs, playlists and followed artists appear here automatically.'}>
-        <GoogleSignInButton />
-      </Empty>
+      <section className="glass-soft pad-lg">
+        <SectionHead title="Bring in your YouTube Music" />
+        {g.error && <p className="warn small">{g.error}</p>}
+        <ImportOptions />
+      </section>
     );
   return (
     <>
@@ -134,9 +147,9 @@ function YouTubeAccount() {
       <section className="liked-hero glass-strong">
         <div className="liked-cover" aria-hidden>♥</div>
         <div className="hero-content">
-          <div className="kicker">Playlist · from YouTube</div>
+          <div className="kicker">Playlist · from YouTube Music</div>
           <h2 className="hero-title">Liked songs</h2>
-          <p className="hero-sub">{g.user ? `${g.user.name} · ` : ''}{g.liked.length} songs</p>
+          <p className="hero-sub">{g.user ? `${g.user.name} · ` : ''}{count(g.liked.length, 'song')}</p>
           <div className="hero-actions">
             <button className="btn primary" onClick={() => playTracks(g.liked)} disabled={!g.liked.length}>
               <IPlay size={16} /> Play
@@ -165,8 +178,8 @@ function YouTubeAccount() {
         </section>
       )}
       <section>
-        <SectionHead title="Your YouTube playlists" />
-        {g.playlists.length ? <PlaylistCards lists={g.playlists} /> : <p className="muted">No playlists on this account.</p>}
+        <SectionHead title="Your YouTube Music playlists" />
+        {g.playlists.length ? <PlaylistCards lists={g.playlists} /> : <p className="muted">No music playlists on this account.</p>}
       </section>
       <section>
         <SectionHead title="All liked songs" />
@@ -179,6 +192,7 @@ function YouTubeAccount() {
 function PlaylistDetail({ id }: { id: string }) {
   const p = useApp((s) => s.playlists.find((x) => x.id === id));
   const [renaming, setRenaming] = useState(false);
+  const [syncing, setSyncing] = useState(false);
   const [name, setName] = useState('');
   if (!p)
     return (
@@ -199,8 +213,9 @@ function PlaylistDetail({ id }: { id: string }) {
           <div className="kicker">Playlist</div>
           <h1 className="hero-title">{p.name}</h1>
           <p className="hero-sub">
-            {p.tracks.length} songs{minutes ? ` · ${minutes} min` : ''} · created {timeAgo(p.createdAt)}
+            {count(p.tracks.length, 'song')}{minutes ? ` · ${minutes} min` : ''} · {p.remoteId && p.syncedAt ? `synced with YouTube Music ${timeAgo(p.syncedAt)}` : `created ${timeAgo(p.createdAt)}`}
           </p>
+          {p.syncError && <p className="warn small">Last sync didn’t work: {p.syncError}</p>}
           <div className="hero-actions">
             <button className="btn primary" onClick={() => playTracks(p.tracks)} disabled={!p.tracks.length}>
               <IPlay size={16} /> Play
@@ -208,12 +223,26 @@ function PlaylistDetail({ id }: { id: string }) {
             <button className="btn ghost" onClick={() => addToQueue(p.tracks)} disabled={!p.tracks.length}>
               <IPlus size={16} /> Queue
             </button>
+            {p.remoteId && (
+              <button
+                className="btn ghost"
+                disabled={syncing}
+                onClick={async () => {
+                  setSyncing(true);
+                  await syncNow(p);
+                  setSyncing(false);
+                }}
+              >
+                <IRepeat size={16} /> {syncing ? 'Syncing…' : 'Sync now'}
+              </button>
+            )}
             <button
               className="btn ghost icon"
               aria-label="Playlist options"
               onClick={(e) =>
                 openMenuAt(e.currentTarget, [
                   { label: 'Rename', icon: <IEdit size={16} />, onSelect: () => (setName(p.name), setRenaming(true)) },
+                  ...(p.remoteId ? [{ label: 'Open on YouTube Music', icon: <IExternal size={16} />, onSelect: () => window.open(playlistUrl(p.remoteId!), '_blank', 'noopener') }] : []),
                   { label: 'Delete playlist', icon: <ITrash size={16} />, danger: true, onSelect: () => (deletePlaylist(p.id), navigate('/library')) },
                 ])
               }

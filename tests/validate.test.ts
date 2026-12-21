@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseYouTubeLink, isDiscordWebhookUrl, isYouTubeApiKey, isRelayUrl, cleanText, safeImageUrl, isGoogleClientId, isDiscordClientId } from '../src/core/validate';
+import { parseYouTubeLink, isDiscordWebhookUrl, isRelayUrl, cleanText, safeImageUrl, isGoogleClientId, isDiscordClientId } from '../src/core/validate';
 
 describe('YouTube link parsing', () => {
   it.each([
@@ -28,8 +28,6 @@ describe('credential and url validation', () => {
     expect(isDiscordWebhookUrl('https://discord.com.evil.example/api/webhooks/123456789012345678/abcdefghijklmnopqrstuvwxyz')).toBe(false);
   });
   it('keys and ids', () => {
-    expect(isYouTubeApiKey('AIza' + 'a'.repeat(35))).toBe(true);
-    expect(isYouTubeApiKey('AIza123')).toBe(false);
     expect(isGoogleClientId('1234-abc123.apps.googleusercontent.com')).toBe(true);
     expect(isDiscordClientId('123456789012345678')).toBe(true);
     expect(isDiscordClientId('12ab')).toBe(false);

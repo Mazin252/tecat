@@ -1,6 +1,6 @@
 # Tecat
 
-A completely free social music app: play music through YouTube's official player, share it into Discord, and listen together in rooms with a shared queue, votes, reactions and chat.
+A completely free social music app: bring your YouTube Music playlists (link or Google Takeout), play them through YouTube's official player, share it into Discord, and listen together in rooms with a shared queue, votes, reactions and chat.
 
 ## Run the website
 ```bash
@@ -11,7 +11,7 @@ npx serve dist        # serve the dist/ folder with any static web server
 Opening `dist/index.html` straight from disk won't work — serve the folder.
 
 ## Put the website online (with the download page)
-The site is plain static files, so any static host works (Cloudflare Pages, Netlify, Vercel, GitHub Pages with a custom domain):
+The site is static files plus one small function, `api/music.ts` (YouTube Music catalogue), made for Vercel's free plan:
 * build command `npm run build`, output folder `dist`
 * environment variables:
   * `VITE_RELEASES_REPO=your-github-name/tecat` — the download page (`/download`) then lists the newest Windows, Android and Linux files from that repository's Releases

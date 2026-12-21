@@ -30,8 +30,8 @@ npx tauri build
 ```
 
 ## Connecting services (all optional, all your own keys)
-1. **YouTube search** — Google Cloud Console → enable *YouTube Data API v3* → create an API key → restrict it to your site/`http://localhost:14523` → paste into Settings.
-2. **Your YouTube playlists** — create an OAuth client (Web application), authorised JavaScript origin = your site or `http://localhost:14523` → paste client ID → Connect.
+1. **YouTube Music** — search, charts and playlist links need nothing.
+2. **Your private library** — Google Cloud Console → enable *YouTube Data API v3* → create an OAuth client (Web application), authorised JavaScript origin = your site or `http://localhost:14523` → paste client ID → Connect. (Or import a Google Takeout file, which needs no setup.)
 3. **Discord** — discord.com/developers → New Application → OAuth2 → add redirect `<your origin>/community` (desktop: `http://localhost:14523/community`) → paste the Application ID → Connect. The same ID enables Rich Presence in the desktop app.
 4. **Share to a channel** — channel settings → Integrations → Webhooks → New → Copy URL → paste into Settings.
 5. **Rooms across devices** — on a server: `PORT=8787 ALLOWED_ORIGINS=https://your.site npm run relay`, put TLS in front, enter `wss://…` in Settings.
@@ -47,3 +47,8 @@ The `android-apk` workflow (`.github/workflows/android.yml`) builds the APK with
 
 ## One-click "Sign in with Google"
 Set `VITE_GOOGLE_CLIENT_ID` (and optionally `VITE_DISCORD_CLIENT_ID`) when building — in a `.env` file or as the `GOOGLE_CLIENT_ID` / `DISCORD_CLIENT_ID` repository secrets — so users only press the button. While the Google app is in "testing" mode, only listed test users can sign in; the `youtube.readonly` scope needs Google's verification for public release.
+
+## Accounts server (Better Auth on Cloudflare's free plan)
+`npm run cloud:setup` creates the D1 database, stores the secrets (`GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET`, `BETTER_AUTH_SECRET`) and deploys. It then prints the `vercel.json` rewrite and the redirect addresses to register with Google and Discord.
+
+For public registration, set the Google app to **In production**. Name, picture and email need no scope review. `youtube.readonly` stays limited to test accounts until Google has verified the app: list it only when you apply for that.

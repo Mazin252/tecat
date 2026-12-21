@@ -56,10 +56,6 @@ export function isGoogleClientId(s: string): boolean {
   return /^[0-9]+-[a-z0-9]+\.apps\.googleusercontent\.com$/.test(s.trim());
 }
 
-export function isYouTubeApiKey(s: string): boolean {
-  return /^AIza[0-9A-Za-z_-]{35}$/.test(s.trim());
-}
-
 export function isRelayUrl(s: string): boolean {
   try {
     const u = new URL(s.trim());
@@ -90,7 +86,7 @@ export function safeImageUrl(u: unknown): string | undefined {
   try {
     const url = new URL(u);
     if (url.protocol !== 'https:') return undefined;
-    const ok = ['i.ytimg.com', 'yt3.ggpht.com', 'yt3.googleusercontent.com', 'cdn.discordapp.com'];
+    const ok = ['i.ytimg.com', 'yt3.ggpht.com', 'yt3.googleusercontent.com', 'lh3.googleusercontent.com', 'cdn.discordapp.com'];
     return ok.includes(url.hostname) ? url.toString() : undefined;
   } catch {
     return undefined;

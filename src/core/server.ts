@@ -1,14 +1,12 @@
 // Talks to the Tecat cloud backend (Cloudflare Worker) when the app is served
 // from it. On a plain static host (no /api), Tecat runs in "local mode" with the
 // browser-only sign-in flows instead.
-import { getState, setState } from './store';
+import { getState, setState, toast } from './store';
 
 export interface ServerGoogle {
   name: string | null;
   email: string | null;
   avatar: string | null;
-  youtube: boolean;
-  offline: boolean;
 }
 export interface ServerDiscord {
   id: string;
@@ -22,7 +20,15 @@ export interface Me {
   user: { id: string; name: string | null; avatar: string | null; email: string | null } | null;
   accounts: { google?: ServerGoogle; discord?: ServerDiscord };
   configured: { google: boolean; discord: boolean };
+  /** Optional permissions, separate from signing in. */
+  youtube?: boolean;
+  discordServers?: boolean;
+  /** WebSocket address for listening rooms. */
+  rooms?: string;
 }
+
+export type Login = 'google' | 'discord';
+export type Permission = 'youtube' | 'discord-servers';
 
 export const isServerMode = () => getState().cloud.mode === 'server';
 export const serverMe = () => getState().cloud.me;
@@ -58,24 +64,39 @@ export async function refreshMe(): Promise<Me | null> {
   }
 }
 
-/** Full-page redirect to the provider's own sign-in page (Google / Discord). */
-export function startServerLogin(provider: 'google' | 'discord', opts: { youtube?: boolean; consent?: boolean } = {}) {
-  const ret = window.location.pathname + window.location.search.replace(/([?&])(signed_in|auth_error)=[^&]*/g, '$1').replace(/[?&]$/, '');
-  const qs = new URLSearchParams({ return: ret || '/' });
-  if (opts.youtube) qs.set('youtube', '1');
-  if (opts.consent) qs.set('prompt', 'consent');
-  window.location.assign(`/api/auth/${provider}/start?${qs}`);
+/**
+ * Go to Google's / Discord's own page to sign in, to link another account, or to
+ * give one of the optional permissions (the last two need a signed-in profile).
+ */
+export async function startServerLogin(provider: Login | Permission) {
+  const back = new URL(window.location.href);
+  for (const k of ['signed_in', 'auth_error', 'error', 'error_description']) back.searchParams.delete(k);
+  back.searchParams.set('signed_in', provider);
+  try {
+    const r = await api<{ url?: string }>(serverMe()?.user ? '/api/auth/link-social' : '/api/auth/sign-in/social', {
+      method: 'POST',
+      body: JSON.stringify({ provider, callbackURL: back.pathname + back.search, errorCallbackURL: '/settings?auth_error=1', disableRedirect: true }),
+    });
+    if (!r.url) throw new Error('No sign-in page was returned.');
+    window.location.assign(r.url);
+  } catch (e) {
+    toast('Sign-in couldn’t start', (e as { status?: number }).status === 429 ? 'Too many attempts. Wait a minute and try again.' : (e as Error).message, 'error');
+  }
 }
 
 export async function serverLogout() {
-  await api('/api/auth/logout', { method: 'POST' });
+  await api('/api/auth/sign-out', { method: 'POST', body: '{}' });
   await refreshMe();
 }
 
-export async function serverDisconnect(provider: 'google' | 'discord'): Promise<{ deleted: boolean }> {
-  const r = await api<{ ok: boolean; deleted: boolean }>(`/api/accounts/${provider}/disconnect`, { method: 'POST' });
+export async function serverSignOutOthers() {
+  await api('/api/sessions/others', { method: 'DELETE' });
+}
+
+/** Unlink a sign-in account, or take back one permission. */
+export async function serverDisconnect(provider: Login | Permission) {
+  await api(`/api/accounts/${provider}/disconnect`, { method: 'POST' });
   await refreshMe();
-  return r;
 }
 
 export async function serverDeleteAccount() {
@@ -83,17 +104,15 @@ export async function serverDeleteAccount() {
   await refreshMe();
 }
 
-/** Messages for ?auth_error= codes coming back from the sign-in redirect. */
+/** Messages for the ?error= codes Better Auth and the providers send back. */
 export const AUTH_ERRORS: Record<string, string> = {
-  expired: 'The sign-in took too long or was started in another tab. Please try again.',
-  google_cancelled: 'Google sign-in was cancelled.',
-  google_token: 'Google did not accept the sign-in. Please try again.',
-  google_verify: 'Google’s sign-in answer could not be verified.',
-  google_error: 'Google sign-in failed. Please try again.',
-  discord_cancelled: 'Discord sign-in was cancelled.',
-  discord_token: 'Discord did not accept the sign-in. Please try again.',
-  discord_profile: 'Could not read your Discord profile.',
-  discord_error: 'Discord sign-in failed. Please try again.',
-  account_in_use: 'That account is already linked to a different Tecat profile. Sign in with it instead, or disconnect it there first.',
-  server_misconfigured: 'The server is missing a setting (TOKEN_KEY). Ask the site owner.',
+  access_denied: 'You cancelled it, so nothing changed.',
+  state_mismatch: 'The sign-in took too long or was started in another tab. Please try again.',
+  state_not_found: 'The sign-in took too long or was started in another tab. Please try again.',
+  please_restart_the_process: 'The sign-in took too long or was started in another tab. Please try again.',
+  invalid_code: 'The sign-in answer was not accepted. Please try again.',
+  unable_to_get_user_info: 'Your profile could not be read. Please try again.',
+  unable_to_link_account: 'That account needs a verified email address before it can be linked.',
+  account_not_linked: 'You already have a Tecat account with this email. Sign in the way you did before, then link this account in Settings.',
+  account_already_linked_to_different_user: 'That account is already linked to a different Tecat profile. Sign in with it instead, or unlink it there first.',
 };

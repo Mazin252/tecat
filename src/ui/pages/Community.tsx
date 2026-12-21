@@ -14,6 +14,7 @@ export default function Community() {
   useApp((s) => s.settings.discordClientId);
   useApp((s) => s.cloud.me);
   const clientId = discordLoginAvailable();
+  const needsServers = useApp((s) => s.cloud.mode === 'server' && !!s.cloud.me?.user && !s.cloud.me.discordServers);
   const presence = useApp((s) => s.presence);
   const webhook = useApp((s) => s.secrets.webhook);
   const history = useApp((s) => s.history);
@@ -106,7 +107,7 @@ export default function Community() {
             </>
           ) : (
             <>
-              <p className="muted">Sign in with Discord (scopes: your profile and server list only — Tecat can’t read or send your messages).</p>
+              <p className="muted">Sign in with Discord. Tecat sees your profile, and your server list only if you allow it. It can’t read or send your messages.</p>
               {d.error && <p className="warn small">{d.error}</p>}
               {clientId ? (
                 <button className="btn discord" onClick={startDiscordLogin} disabled={d.status === 'connecting'}>
@@ -133,6 +134,12 @@ export default function Community() {
         <SectionHead kicker="Discord" title="Your servers" />
         {d.status !== 'connected' ? (
           <Empty icon={<IDiscord size={26} />} title="Connect Discord to see your servers" body="Start music sessions for a server and jump into its channels in the Discord app." />
+        ) : needsServers ? (
+          <Empty icon={<IDiscord size={26} />} title="Show your servers here?" body="This is a separate, optional permission: Tecat only gets the names of the servers you’re in.">
+            <button className="btn discord" onClick={startDiscordLogin}>
+              <IDiscord size={17} /> Allow server list
+            </button>
+          </Empty>
         ) : d.guilds.length === 0 ? (
           <p className="muted">You’re not in any servers.</p>
         ) : (
@@ -168,7 +175,7 @@ export default function Community() {
             <div key={c.feature} className="cap-row" role="row">
               <span>{c.feature}</span>
               <span>
-                <Badge tone={c.status === 'Supported' ? 'ok' : c.status === 'Desktop app' || c.status === 'Restricted' ? 'warn' : c.status === 'Unavailable' ? 'bad' : 'neutral'}>{c.status}</Badge>
+                <Badge tone={c.status === 'Supported' ? 'ok' : c.status === 'Desktop app' || c.status === 'Restricted' || c.status === 'Needs Google’s verification' ? 'warn' : c.status === 'Unavailable' ? 'bad' : 'neutral'}>{c.status}</Badge>
               </span>
               <span className="muted">{c.how}</span>
             </div>

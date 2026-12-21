@@ -2,12 +2,12 @@
 //   /api/*  → this code (auth, sync, YouTube proxy, rooms, health)
 //   other   → the built website (Workers static assets, SPA fallback)
 import { type Env, HttpError, json, assertSameOrigin, now, SECURITY_HEADERS } from './lib';
-import { googleStart, googleCallback, discordStart, discordCallback, discordGuilds, me, logout, disconnect, deleteAccount, updateProfile, requireUser, googleAccessToken, YT_SCOPE } from './auth';
+import { authHandler, me, configured, discordGuilds, disconnect, deleteAccount, signOutOthers, requireUser, grantToken, cleanupStatements } from './auth';
 
 export { RoomRelay } from './rooms';
 
 const YT_RESOURCES = new Set(['search', 'videos', 'channels', 'playlists', 'playlistItems', 'subscriptions']);
-const MAX_SYNC_BYTES = 600 * 1024;
+const MAX_SYNC_BYTES = 1500 * 1024;
 
 async function route(req: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
   const url = new URL(req.url);
@@ -34,35 +34,32 @@ async function route(req: Request, env: Env, ctx: ExecutionContext): Promise<Res
     } catch {
       db = false;
     }
-    const config = { google: !!(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET), discord: !!(env.DISCORD_CLIENT_ID && env.DISCORD_CLIENT_SECRET), tokenKey: !!env.TOKEN_KEY };
+    const config = { ...configured(env), secret: !!env.BETTER_AUTH_SECRET };
     return json({ ok: db, db, config, time: new Date().toISOString() }, db ? 200 : 503);
   }
 
   // ----- auth -----
   if (path === '/api/me' && method === 'GET') return me(req, env);
-  if (path === '/api/auth/google/start' && method === 'GET') return googleStart(req, env);
-  if (path === '/api/auth/google/callback' && method === 'GET') return googleCallback(req, env);
-  if (path === '/api/auth/discord/start' && method === 'GET') return discordStart(req, env);
-  if (path === '/api/auth/discord/callback' && method === 'GET') return discordCallback(req, env);
-  if (path === '/api/auth/logout' && method === 'POST') return logout(req, env);
-  const disc = /^\/api\/accounts\/(google|discord)\/disconnect$/.exec(path);
+  if (path.startsWith('/api/auth/')) return authHandler(req, env);
+  if (path === '/api/sessions/others' && method === 'DELETE') return signOutOthers(req, env);
+  const disc = /^\/api\/accounts\/(google|discord|youtube|discord-servers)\/disconnect$/.exec(path);
   if (disc && method === 'POST') return disconnect(req, env, disc[1]);
   if (path === '/api/account' && method === 'DELETE') return deleteAccount(req, env);
-  if (path === '/api/profile' && method === 'PUT') return updateProfile(req, env);
   if (path === '/api/discord/guilds' && method === 'GET') return discordGuilds(req, env);
 
   // ----- YouTube Data API proxy: tokens stay on the server -----
   const yt = /^\/api\/youtube\/([A-Za-z]+)$/.exec(path);
   if (yt && method === 'GET') {
     if (!YT_RESOURCES.has(yt[1])) throw new HttpError(404, 'unknown_resource');
-    const user = await requireUser(req, env);
-    const { token, scopes } = await googleAccessToken(env, user.id);
-    if (!scopes.split(' ').includes(YT_SCOPE)) throw new HttpError(403, 'youtube_not_granted', 'Allow Tecat to read your YouTube library first.');
+    const token = await grantToken(req, env, 'youtube');
     const qs = new URLSearchParams(url.search);
     qs.delete('key');
     const res = await fetch(`https://www.googleapis.com/youtube/v3/${yt[1]}?${qs}`, { headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' } });
     return new Response(res.body, { status: res.status, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'private, no-store', ...SECURITY_HEADERS } });
   }
+
+  // ----- YouTube Music catalogue (public data; lives next to the website) -----
+  if (path === '/api/music' && method === 'GET' && env.MUSIC_ORIGIN) return fetch(`${env.MUSIC_ORIGIN}/api/music${url.search}`, { headers: { Accept: 'application/json' } });
 
   // ----- cloud sync of the personal library -----
   if (path === '/api/sync') {
@@ -126,12 +123,11 @@ export default {
     }
   },
 
-  // Daily housekeeping (free cron trigger): expired sessions, stale OAuth states, idle rooms.
+  // Daily housekeeping (free cron trigger): expired sessions, sign-in attempts, idle rooms.
   async scheduled(_event: ScheduledController, env: Env): Promise<void> {
     const t = now();
     await env.DB.batch([
-      env.DB.prepare('DELETE FROM sessions WHERE expires_at < ?').bind(t),
-      env.DB.prepare('DELETE FROM oauth_states WHERE created_at < ?').bind(t - 3600_000),
+      ...cleanupStatements(env),
       env.DB.prepare('DELETE FROM rooms WHERE last_active < ?').bind(t - 30 * 86400_000),
     ]);
   },

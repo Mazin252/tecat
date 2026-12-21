@@ -6,7 +6,9 @@ import { getState, setState, toast, logDiag } from '../core/store';
 import { deleteSecret, getSecret, setSecret } from '../core/vault';
 import { isGoogleClientId } from '../core/validate';
 import { googleClientId } from '../config';
-import { myLikedAll, myPlaylists, mySubscriptions, myChannel, YouTubeError, type Auth } from './youtube';
+import { myLikedIds, myPlaylists, mySubscriptions, myChannel, playlistVideoIds, YouTubeError, type Auth } from './youtube';
+import { songs, onlyArtists } from './ytmusic';
+import type { ArtistSummary, PlaylistSummary, Track } from './types';
 import { isServerMode, serverMe, startServerLogin, serverDisconnect } from '../core/server';
 import { clearShelfCache } from './recommend';
 
@@ -56,12 +58,33 @@ export const googleSignInAvailable = () => (isServerMode() ? !!serverMe()?.confi
 
 const setG = (p: Partial<ReturnType<typeof getState>['google']>) => setState((s) => ({ google: { ...s.google, ...p } }));
 
+/** The person's own library, reduced to what is on YouTube Music. */
+async function readLibrary(auth: Auth): Promise<{ playlists: PlaylistSummary[]; liked: Track[]; artists: ArtistSummary[] }> {
+  const [lists, likedIds, follows] = await Promise.all([myPlaylists(auth), myLikedIds(auth), mySubscriptions(auth, 200).catch(() => [])]);
+  // A playlist belongs here when at least half of its first songs are music.
+  const isMusic = async (p: PlaylistSummary) => {
+    const ids = await playlistVideoIds(p.id, auth, 50).catch(() => []);
+    return ids.length > 0 && (await songs(ids)).length * 2 >= new Set(ids).size;
+  };
+  const keep: boolean[] = [];
+  let next = 0;
+  await Promise.all(
+    Array.from({ length: 4 }, async () => {
+      while (next < lists.length) {
+        const i = next++;
+        keep[i] = await isMusic(lists[i]);
+      }
+    }),
+  );
+  const [liked, artistIds] = await Promise.all([songs(likedIds), onlyArtists(follows.map((a) => a.id))]);
+  return { playlists: lists.filter((_, i) => keep[i]), liked, artists: follows.filter((a) => artistIds.has(a.id)) };
+}
+
 /** Opens Google's sign-in window (must be called from a click). */
 export async function connectGoogle() {
   if (isServerMode()) {
-    // Real OAuth 2.0 / OpenID Connect: Google's own page handles password, passkeys and 2-step verification.
-    const g = serverMe()?.accounts.google;
-    startServerLogin('google', { youtube: true, consent: !!g && (!g.youtube || !g.offline) });
+    // Signing in only asks who you are. Reading the library is a separate permission.
+    startServerLogin(serverMe()?.user ? 'youtube' : 'google');
     return;
   }
   const clientId = googleClientId();
@@ -111,7 +134,7 @@ async function token(): Promise<StoredGoogle | null> {
   }
 }
 
-const CACHE = 'tecat:v1:googleLibrary';
+const CACHE = 'tecat:v1:musicLibrary';
 
 /** Load profile + whole library. Uses a cached copy instantly, then refreshes. */
 export async function loadGoogle(fresh = false) {
@@ -126,15 +149,11 @@ export async function loadGoogle(fresh = false) {
   let auth: Auth;
   let fallbackUser: { name: string; avatar?: string } | null = null;
   if (isServerMode()) {
-    const g = serverMe()?.accounts.google;
-    if (!g) {
-      setState((s) => ({ google: { ...s.google, status: 'disconnected', user: null, playlists: [], liked: [], artists: [], error: null } }));
+    const me = serverMe();
+    fallbackUser = me?.user ? { name: me.user.name ?? 'Google account', avatar: me.user.avatar ?? undefined } : null;
+    if (!me?.youtube) {
+      setG({ status: 'disconnected', user: null, playlists: [], liked: [], artists: [], error: null });
       localStorage.removeItem(CACHE);
-      return;
-    }
-    fallbackUser = { name: g.name ?? 'Google account', avatar: g.avatar ?? undefined };
-    if (!g.youtube) {
-      setG({ status: 'connected', user: fallbackUser, error: 'Allow Tecat to read your YouTube library to see your music here.' });
       return;
     }
     auth = { proxy: true };
@@ -145,12 +164,7 @@ export async function loadGoogle(fresh = false) {
   }
   setG({ status: 'connecting', error: null });
   try {
-    const [user, playlists, liked, artists] = await Promise.all([
-      myChannel(auth).catch(() => null),
-      myPlaylists(auth),
-      myLikedAll(auth, 250),
-      mySubscriptions(auth, 100).catch(() => []),
-    ]);
+    const [user, { playlists, liked, artists }] = await Promise.all([myChannel(auth).catch(() => null), readLibrary(auth)]);
     const u = user ? { name: user.name, avatar: user.avatar ?? fallbackUser?.avatar, channelId: user.id } : fallbackUser;
     setG({ status: 'connected', user: u, playlists, liked, artists, error: null });
     try {
@@ -160,7 +174,7 @@ export async function loadGoogle(fresh = false) {
     }
     if (fresh) {
       clearShelfCache();
-      toast(`Signed in${u ? ` as ${u.name}` : ''}`, `${liked.length} liked songs, ${playlists.length} playlists and ${artists.length} artists loaded.`, 'success', u?.avatar);
+      toast(`Library loaded${u ? ` for ${u.name}` : ''}`, `${liked.length} liked songs, ${playlists.length} playlists and ${artists.length} artists from YouTube Music.`, 'success', u?.avatar);
     }
   } catch (e) {
     const msg = (e as Error).message;
@@ -177,14 +191,13 @@ export async function googleToken(): Promise<string | null> {
 export async function disconnectGoogle() {
   if (isServerMode()) {
     try {
-      const r = await serverDisconnect('google');
-      localStorage.removeItem(REMEMBER);
+      await serverDisconnect('youtube');
       localStorage.removeItem(CACHE);
       clearShelfCache();
       setState({ google: { status: 'disconnected', user: null, playlists: [], liked: [], artists: [], error: null, remembered: false } });
-      toast(r.deleted ? 'Signed out and profile deleted' : 'Google disconnected', r.deleted ? 'That was your last linked account, so your Tecat cloud profile was deleted.' : 'Google access was revoked. Your Discord sign-in still works.', 'success');
+      toast('YouTube Music library disconnected', 'Tecat’s access was revoked. You are still signed in.', 'success');
     } catch (e) {
-      toast('Could not disconnect Google', (e as Error).message, 'error');
+      toast('Could not disconnect the library', (e as Error).message, 'error');
     }
     return;
   }
@@ -196,5 +209,5 @@ export async function disconnectGoogle() {
   localStorage.removeItem(CACHE);
   clearShelfCache();
   setState({ google: { status: 'disconnected', user: null, playlists: [], liked: [], artists: [], error: null, remembered: false } });
-  toast('Signed out of Google', 'Access was revoked and your YouTube library was removed from this device.', 'success');
+  toast('Signed out of Google', 'Access was revoked and your YouTube Music library was removed from this device.', 'success');
 }

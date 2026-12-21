@@ -1,34 +1,19 @@
 import { useEffect, useState } from 'react';
-import { useApp } from '../../core/store';
 import { useLocation, navigate } from '../router';
 import { useAsync } from '../useAsync';
-import { ytAuth } from '../../music/auth';
-import * as YT from '../../music/youtube';
+import * as YTM from '../../music/ytmusic';
+import { loadPlaylist } from '../../music/importer';
 import { parseYouTubeLink } from '../../core/validate';
-import { Artwork, Empty, RowsSkeleton, SectionHead, Skeleton, openMenuAt } from '../common';
+import { count, Artwork, Empty, RowsSkeleton, SectionHead, Skeleton, openMenuAt } from '../common';
 import { TrackList } from '../TrackList';
 import { LinkBox, playFromLink } from './Home';
 import { addToQueue, playTracks } from '../../music/controller';
 import { createPlaylist } from '../../music/library';
 import { copyText, playlistUrl, sharePlaylistToDiscord, artistUrl } from '../../social/share';
 import { recentTracks } from '../../music/library';
-import { IPlay, IShuffle, IMore, IDiscord, ILink, IExternal, IPlus, ISearch, IYouTube } from '../Icons';
+import { IPlay, IShuffle, IMore, IDiscord, ILink, IExternal, IPlus, ISearch } from '../Icons';
 import { cls } from '../util';
 import type { PlaylistSummary } from '../../music/types';
-
-function NeedsKey() {
-  return (
-    <Empty
-      icon={<IYouTube size={28} />}
-      title="Connect YouTube to search"
-      body="Searching and browsing use the official YouTube Data API. Add your own free API key or sign in with Google in Settings. You can still paste any YouTube link to play it."
-    >
-      <button className="btn primary" onClick={() => navigate('/settings')}>
-        Open settings
-      </button>
-    </Empty>
-  );
-}
 
 export default function Music() {
   const { params } = useLocation();
@@ -41,7 +26,6 @@ export default function Music() {
 }
 
 function SearchView({ q }: { q: string }) {
-  const hasKey = useApp((s) => s.secrets.ytApiKey || s.google.status === 'connected');
   const [tab, setTab] = useState<'all' | 'songs' | 'artists' | 'playlists'>('all');
   const [input, setInput] = useState(q);
   useEffect(() => setInput(q), [q]);
@@ -51,10 +35,8 @@ function SearchView({ q }: { q: string }) {
   }, [q]);
   const res = useAsync(async (signal) => {
     if (!q || parseYouTubeLink(q)) return null;
-    const auth = await ytAuth();
-    if (!auth) return 'nokey' as const;
-    return YT.search(q, auth, signal);
-  }, [q, hasKey]);
+    return YTM.search(q, signal);
+  }, [q]);
 
   return (
     <div className="page">
@@ -75,13 +57,11 @@ function SearchView({ q }: { q: string }) {
 
       {!q && (
         <>
-          {!hasKey && <NeedsKey />}
           <LinkBox />
           <MoreFromYourArtists />
         </>
       )}
 
-      {q && res.data === 'nokey' && <NeedsKey />}
       {q && res.loading && <RowsSkeleton rows={8} />}
       {q && res.error && (
         <Empty title="Search didn’t work" body={res.error}>
@@ -90,7 +70,7 @@ function SearchView({ q }: { q: string }) {
           </button>
         </Empty>
       )}
-      {q && res.data && res.data !== 'nokey' && (
+      {q && res.data && (
         <>
           <div className="tabs" role="tablist">
             {(['all', 'songs', 'artists', 'playlists'] as const).map((t) => (
@@ -138,7 +118,7 @@ export function PlaylistCards({ lists }: { lists: PlaylistSummary[] }) {
         <button key={p.id} className="card" onClick={() => navigate(`/music?playlist=${p.id}`)}>
           <Artwork src={p.artwork} seed={p.title} className="card-art" radius={16} />
           <span className="card-title">{p.title}</span>
-          <span className="card-sub">{p.count ? `${p.count} songs · ` : ''}{p.owner}</span>
+          <span className="card-sub">{[p.count && count(p.count, 'song'), p.year, p.owner].filter(Boolean).join(' · ')}</span>
         </button>
       ))}
     </div>
@@ -147,7 +127,6 @@ export function PlaylistCards({ lists }: { lists: PlaylistSummary[] }) {
 
 /** Recommendations computed locally: fresh songs by the artists you play most. */
 function MoreFromYourArtists() {
-  const hasKey = useApp((s) => s.secrets.ytApiKey || s.google.status === 'connected');
   const recent = recentTracks(30);
   const artist = (() => {
     const counts = new Map<string, number>();
@@ -155,14 +134,12 @@ function MoreFromYourArtists() {
     return [...counts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0];
   })();
   const res = useAsync(async (signal) => {
-    if (!artist || !hasKey) return null;
-    const auth = await ytAuth();
-    if (!auth) return null;
-    const r = await YT.search(artist, auth, signal);
+    if (!artist) return null;
+    const r = await YTM.artistByName(artist, signal);
     const known = new Set(recent.map((t) => t.id));
     return r.tracks.filter((t) => !known.has(t.id)).slice(0, 8);
-  }, [artist, hasKey]);
-  if (!artist || !hasKey) return null;
+  }, [artist]);
+  if (!artist) return null;
   return (
     <section>
       <SectionHead kicker="Based on your listening" title={`More from ${artist}`} />
@@ -173,17 +150,9 @@ function MoreFromYourArtists() {
 
 function ArtistView({ id }: { id: string }) {
   const res = useAsync(async (signal) => {
-    const auth = await ytAuth();
-    if (!auth) return 'nokey' as const;
-    const info = await YT.channel(id, auth, signal);
-    if (!info) throw new Error('Artist not found.');
-    const [tracks, lists] = await Promise.all([
-      info.uploadsPlaylistId ? YT.playlistTracks(info.uploadsPlaylistId, auth, 25, signal) : Promise.resolve([]),
-      YT.channelPlaylists(id, auth, signal).catch(() => []),
-    ]);
-    return { info, tracks, lists };
+    const { info, tracks, albums, singles } = await YTM.artist(id, signal);
+    return { info, tracks, lists: [...albums, ...singles] };
   }, [id]);
-  if (res.data === 'nokey') return <div className="page"><NeedsKey /></div>;
   const d = res.data;
   return (
     <div className="page">
@@ -192,7 +161,6 @@ function ArtistView({ id }: { id: string }) {
         <div className="hero-content">
           <div className="kicker">Artist</div>
           {d ? <h1 className="hero-title">{d.info.name}</h1> : <Skeleton w={280} h={44} />}
-          {d?.info.subscribers && <p className="hero-sub">{Intl.NumberFormat(undefined, { notation: 'compact' }).format(d.info.subscribers)} subscribers on YouTube</p>}
           <div className="hero-actions">
             <button className="btn primary" disabled={!d?.tracks.length} onClick={() => d && playTracks(d.tracks)}>
               <IPlay size={16} /> Play
@@ -202,7 +170,7 @@ function ArtistView({ id }: { id: string }) {
             </button>
             <button className="btn ghost icon" aria-label="More" onClick={(e) => openMenuAt(e.currentTarget, [
               { label: 'Copy channel link', icon: <ILink size={16} />, onSelect: () => copyText(artistUrl(id)) },
-              { label: 'Open on YouTube', icon: <IExternal size={16} />, onSelect: () => window.open(artistUrl(id), '_blank', 'noopener') },
+              { label: 'Open on YouTube Music', icon: <IExternal size={16} />, onSelect: () => window.open(artistUrl(id), '_blank', 'noopener') },
             ])}>
               <IMore size={16} />
             </button>
@@ -215,12 +183,12 @@ function ArtistView({ id }: { id: string }) {
       {d && (
         <>
           <section>
-            <SectionHead title="Latest releases" />
-            {d.tracks.length ? <TrackList tracks={d.tracks} /> : <p className="muted">No playable uploads.</p>}
+            <SectionHead title="Top songs" />
+            {d.tracks.length ? <TrackList tracks={d.tracks} /> : <p className="muted">No songs found.</p>}
           </section>
           {d.lists.length > 0 && (
             <section>
-              <SectionHead title="Albums & playlists" />
+              <SectionHead title="Albums & singles" />
               <PlaylistCards lists={d.lists} />
             </section>
           )}
@@ -238,12 +206,9 @@ function ArtistView({ id }: { id: string }) {
 
 function PlaylistView({ id }: { id: string }) {
   const res = useAsync(async (signal) => {
-    const auth = await ytAuth();
-    if (!auth) return 'nokey' as const;
-    const [info, tracks] = await Promise.all([YT.playlistInfo(id, auth, signal), YT.playlistTracks(id, auth, 200, signal)]);
+    const { tracks, ...info } = await loadPlaylist(id, signal);
     return { info, tracks };
   }, [id]);
-  if (res.data === 'nokey') return <div className="page"><NeedsKey /></div>;
   const d = res.data;
   const info: PlaylistSummary = d?.info ?? { id, title: 'Playlist', owner: '' };
   return (
@@ -251,9 +216,9 @@ function PlaylistView({ id }: { id: string }) {
       <section className="hero glass-strong">
         <div className="hero-bg" style={d?.info?.artwork ? { backgroundImage: `url("${d.info.artwork}")` } : undefined} />
         <div className="hero-content">
-          <div className="kicker">Playlist · {info.owner}</div>
+          <div className="kicker">{/^(MPREb|OLAK5uy_)/.test(info.id) ? 'Album' : 'Playlist'}{info.owner ? ` · ${info.owner}` : ''}</div>
           {d ? <h1 className="hero-title">{info.title}</h1> : <Skeleton w={300} h={44} />}
-          {d && <p className="hero-sub">{d.tracks.length} playable songs</p>}
+          {d && <p className="hero-sub">{count(d.tracks.length, 'song')}{d.info.removed ? ` · ${d.info.removed} not on YouTube Music hidden` : ''}</p>}
           <div className="hero-actions">
             <button className="btn primary" disabled={!d?.tracks.length} onClick={() => d && playTracks(d.tracks)}>
               <IPlay size={16} /> Play
@@ -262,10 +227,10 @@ function PlaylistView({ id }: { id: string }) {
               <IPlus size={16} /> Queue all
             </button>
             <button className="btn ghost icon" aria-label="More" disabled={!d} onClick={(e) => d && openMenuAt(e.currentTarget, [
-              { label: 'Save to my library', icon: <IPlus size={16} />, onSelect: () => createPlaylist(info.title, d.tracks, id) },
+              { label: 'Save to my library', icon: <IPlus size={16} />, onSelect: () => createPlaylist(info.title, d.tracks, info.id) },
               { label: 'Share to Discord', icon: <IDiscord size={16} />, onSelect: () => sharePlaylistToDiscord(info) },
-              { label: 'Copy link', icon: <ILink size={16} />, onSelect: () => copyText(playlistUrl(id)) },
-              { label: 'Open on YouTube Music', icon: <IExternal size={16} />, onSelect: () => window.open(playlistUrl(id), '_blank', 'noopener') },
+              { label: 'Copy link', icon: <ILink size={16} />, onSelect: () => copyText(playlistUrl(info.id)) },
+              { label: 'Open on YouTube Music', icon: <IExternal size={16} />, onSelect: () => window.open(playlistUrl(info.id), '_blank', 'noopener') },
             ])}>
               <IMore size={16} />
             </button>

@@ -7,6 +7,8 @@
   "name": "tecat",
   "main": "worker/index.ts",
   "compatibility_date": "2026-12-01",
+  // AsyncLocalStorage and friends, used by Better Auth.
+  "compatibility_flags": ["nodejs_compat"],
   "workers_dev": true,
   "assets": {
     "directory": "./dist",
@@ -31,6 +33,8 @@
   "triggers": { "crons": ["17 3 * * *"] },
   "observability": { "enabled": true },
   // Secrets (set with `wrangler secret put`, never committed):
-  //   GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, DISCORD_CLIENT_ID, DISCORD_CLIENT_SECRET, TOKEN_KEY
-  "vars": {}
+  //   GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, DISCORD_CLIENT_ID, DISCORD_CLIENT_SECRET, BETTER_AUTH_SECRET
+  // APP_ORIGIN is the address people use. The website proxies /api there to this
+  // Worker, so cookies and OAuth callbacks belong to that address.
+  "vars": { "APP_ORIGIN": "https://tecat-one.vercel.app", "MUSIC_ORIGIN": "https://tecat-one.vercel.app" }
 }

@@ -30,7 +30,8 @@ export function startDiscordLogin() {
   if (isServerMode()) {
     // Server-side authorization code flow; the client secret and tokens stay on the server.
     setState((s) => ({ discord: { ...s.discord, status: 'connecting', error: null } }));
-    startServerLogin('discord');
+    // Linked already? Then this is the optional "see my servers" permission.
+    startServerLogin(serverMe()?.accounts.discord ? 'discord-servers' : 'discord');
     return;
   }
   const clientId = discordClientId();
@@ -118,6 +119,10 @@ export async function loadDiscord() {
       return;
     }
     const user: DiscordUser = { id: d.id, username: d.username, global_name: d.global_name, avatar: d.avatar };
+    if (!serverMe()?.discordServers) {
+      setState({ discord: { status: 'connected', user, guilds: [], error: null, expiresAt: null } });
+      return;
+    }
     setState((s) => ({ discord: { ...s.discord, status: 'connecting', user, error: null } }));
     try {
       const guilds = await serverApi<DiscordGuild[]>('/api/discord/guilds');
@@ -144,9 +149,9 @@ export async function loadDiscord() {
 export async function disconnectDiscord() {
   if (isServerMode()) {
     try {
-      const r = await serverDisconnect('discord');
+      await serverDisconnect('discord');
       setState({ discord: { status: 'disconnected', user: null, guilds: [], error: null, expiresAt: null } });
-      toast(r.deleted ? 'Signed out and profile deleted' : 'Discord disconnected', r.deleted ? 'That was your last linked account, so your Tecat cloud profile was deleted.' : 'Discord access was revoked.', 'success');
+      toast('Discord unlinked', 'Tecat no longer has access to it.', 'success');
     } catch (e) {
       toast('Could not disconnect Discord', (e as Error).message, 'error');
     }

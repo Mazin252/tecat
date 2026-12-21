@@ -29,7 +29,8 @@ export function mergeCloud(local: CloudData, cloud: Partial<CloudData>): CloudDa
   const favIds = new Set(local.favorites.map((t) => t.id));
   const favorites = [...local.favorites, ...(cloud.favorites ?? []).filter((t) => t?.id && !favIds.has(t.id))];
   const plIds = new Set(local.playlists.map((p) => p.id));
-  const playlists = [...local.playlists, ...(cloud.playlists ?? []).filter((p) => p?.id && !plIds.has(p.id))];
+  const followed = new Set(local.playlists.map((p) => p.remoteId).filter(Boolean)); // the same link imported on two devices is one playlist
+  const playlists = [...local.playlists, ...(cloud.playlists ?? []).filter((p) => p?.id && !plIds.has(p.id) && !(p.remoteId && followed.has(p.remoteId)))];
   const seen = new Set<string>();
   const history = [...(cloud.history ?? []), ...local.history]
     .filter((h) => h?.track?.id && typeof h.at === 'number')

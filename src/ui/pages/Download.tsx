@@ -49,7 +49,7 @@ export default function Download() {
             <br />
             <span className="grad">Together.</span>
           </h1>
-          <p>Sign in with Google and your YouTube library is there — liked songs, playlists, mixes made for you, trending songs, new releases, live lyrics and listening rooms with friends.</p>
+          <p>Paste a YouTube Music playlist link and your music is there: playlists that stay in sync, mixes made for you, trending songs, new releases, live lyrics and listening rooms with friends.</p>
           <div className="hero-actions">
             {mainPlat ? (
               mainAsset ? (
@@ -80,7 +80,7 @@ export default function Download() {
         <h2>Everything in one app</h2>
         <div className="feature-grid">
           {[
-            [<IGoogle size={22} />, 'Your YouTube library', 'Sign in with Google once: liked songs, playlists and the artists you follow load automatically.'],
+            [<IGoogle size={22} />, 'Your YouTube Music', 'Bring playlists with a link, or your whole library with a Google Takeout file. Music only, never ordinary videos.'],
             [<ISpark size={22} />, 'Made for you', 'Listen again, song mixes, trending songs for you, albums for you and new releases.'],
             [<ILyrics size={22} />, 'Live lyrics', 'Lines light up as the song plays. Tap a line to jump to it.'],
             [<IRooms size={22} />, 'Listening rooms', 'Hear the same song at the same moment with friends, vote on what plays next and react.'],
@@ -172,9 +172,9 @@ export default function Download() {
         <h2>Questions</h2>
         {[
           ['Is Tecat really free?', 'Yes. There are no subscriptions, paid tiers or ads from Tecat. Music plays through YouTube’s own player, so YouTube may show its usual ads unless you have YouTube Premium.'],
-          ['Why sign in with Google?', 'Your liked songs, playlists and followed artists live in your YouTube account. Tecat asks Google for read-only access — it can’t post, delete or change anything.'],
+          ['Do I have to connect my Google account?', 'No. Playlist links and Google Takeout files work without any Google permission. Loading a private library automatically is optional and read-only; until Google has verified Tecat, it only works for invited test accounts.'],
           ['Can Tecat download songs from YouTube?', 'No. That isn’t allowed by YouTube. The Downloads section is for audio files you already own.'],
-          ['Is my data safe?', 'Sign-ins and keys are encrypted on your device and never sent to Tecat. You can sign out and delete everything from Settings at any time.'],
+          ['Is my data safe?', 'Tecat never sees your passwords. Without a Tecat account your library stays on your device. You can sign out and delete everything from Settings at any time.'],
           ['Does it work with Discord?', 'Yes — connect your Discord account to see your servers, share songs and room invites into a channel, and (in the Windows/Linux app) show what you’re listening to on your profile.'],
         ].map(([q, a]) => (
           <details key={q} className="faq-item glass-soft">

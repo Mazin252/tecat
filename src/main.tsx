@@ -10,6 +10,7 @@ import { installMediaSession } from './music/controller';
 import { updatePresence } from './social/presence';
 import { registerAppShell } from './core/install';
 import { refreshMe, AUTH_ERRORS } from './core/server';
+import { startPlaylistSync } from './music/importer';
 import { startCloudSync } from './core/cloudSync';
 import { toast } from './core/store';
 
@@ -22,18 +23,19 @@ async function boot() {
   registerAppShell();
   installMediaSession();
   try {
-    const [key, hook, me] = await Promise.all([getSecret('ytApiKey'), getSecret('webhookUrl'), refreshMe()]);
-    setState({ secrets: { ytApiKey: !!key, webhook: !!hook } });
+    const [hook, me] = await Promise.all([getSecret('webhookUrl'), refreshMe()]);
+    setState({ secrets: { webhook: !!hook } });
     handleAuthReturn();
     if (me) {
       // Cloud mode: the server holds the session; restore accounts and library.
       loadDiscord();
       loadGoogle();
-      startCloudSync();
+      startCloudSync().then(startPlaylistSync);
     } else {
       const redirected = await completeDiscordRedirect();
       if (!redirected) loadDiscord();
       loadGoogle();
+      startPlaylistSync();
     }
   } catch (e) {
     logDiag('error', `boot: ${String((e as Error).message ?? e)}`);
@@ -48,14 +50,17 @@ async function boot() {
 function handleAuthReturn() {
   const url = new URL(window.location.href);
   const ok = url.searchParams.get('signed_in');
-  const err = url.searchParams.get('auth_error');
+  const err = url.searchParams.get('auth_error') && (url.searchParams.get('error') ?? 'unknown');
   if (!ok && !err) return;
-  url.searchParams.delete('signed_in');
-  url.searchParams.delete('auth_error');
+  for (const k of ['signed_in', 'auth_error', 'error', 'error_description']) url.searchParams.delete(k);
   history.replaceState(null, '', url.pathname + url.search);
   const me = getState().cloud.me;
-  if (ok === 'google') toast(`Signed in${me?.accounts.google?.name ? ` as ${me.accounts.google.name}` : ''}`, 'Your YouTube library is loading.', 'success', me?.accounts.google?.avatar ?? undefined);
-  else if (ok === 'discord') toast('Discord connected', me?.accounts.discord?.name ?? undefined, 'success');
+  if (ok === 'google' || ok === 'discord') {
+    if (me?.user) toast(`Signed in${me.user.name ? ` as ${me.user.name}` : ''}`, 'Your library, playlists and settings follow you on every device.', 'success', me.user.avatar ?? undefined);
+  } else if (ok === 'youtube') {
+    if (me?.youtube) toast('YouTube Music connected', 'Loading your songs, playlists and artists.', 'success');
+    else toast('YouTube Music wasn’t connected', 'The permission box on Google’s page was left unticked.', 'error');
+  } else if (ok === 'discord-servers' && me?.discordServers) toast('Server list connected', undefined, 'success');
   if (err) toast('Sign-in didn’t finish', AUTH_ERRORS[err] ?? 'Please try again.', 'error');
 }
 

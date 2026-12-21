@@ -1,4 +1,4 @@
-import { GoogleSignInButton } from '../GoogleSignIn';
+import { ConnectLibrary, NeedsGoogleReview } from '../ImportMusic';
 import { regionCode } from '../../music/recommend';
 import { BUILD_GOOGLE_CLIENT_ID, BUILD_DISCORD_CLIENT_ID } from '../../config';
 import { discordLoginAvailable } from '../../social/discord';
@@ -6,7 +6,6 @@ import { CloudAccount } from '../CloudAccount';
 import { useEffect, useRef, useState } from 'react';
 import { useApp, updateSettings, toast, setState, type ThemeMode } from '../../core/store';
 import { Avatar, Badge, Modal, SectionHead, Toggle } from '../common';
-import { saveApiKey } from '../../music/auth';
 import { disconnectGoogle } from '../../music/google';
 import { startDiscordLogin, disconnectDiscord, saveWebhook, redirectUri, postToWebhook } from '../../social/discord';
 import { isDiscordClientId, isGoogleClientId, isRelayUrl } from '../../core/validate';
@@ -41,36 +40,30 @@ export default function Settings() {
 
       <section className="glass-soft pad-lg">
         <CloudAccount />
-        <SectionHead kicker="Accounts" title="Google & YouTube" />
+        <SectionHead kicker="Optional" title="YouTube Music library" />
         <div className="account-card">
           <Avatar src={google.user?.avatar} name={google.user?.name ?? 'G'} size={52} />
           <div className="tl-text">
-            <b>{google.user?.name ?? 'Not signed in'}</b>
+            <b>
+              {google.status === 'connected' ? (google.user?.name ?? 'Connected') : 'Not connected'} {google.status !== 'connected' && <NeedsGoogleReview />}
+            </b>
             <span className="muted small">
-              {google.status === 'connected' ? `${google.liked.length} liked songs · ${google.playlists.length} playlists · ${google.artists.length} artists` : google.error ?? 'Sign in to load your liked songs, playlists and artists automatically (read-only).'}
+              {google.status === 'connected' ? `${google.liked.length} liked songs · ${google.playlists.length} playlists · ${google.artists.length} artists` : google.error ?? 'Loads your private playlists, liked songs and artists (read-only). Separate from signing in. Playlist links and Takeout files work without it.'}
             </span>
           </div>
           {google.status === 'connected' ? (
             <button className="btn small ghost" onClick={disconnectGoogle}>
-              Sign out & revoke
+              Disconnect & revoke
             </button>
           ) : (
-            <GoogleSignInButton />
+            <ConnectLibrary />
           )}
         </div>
         <details className="advanced">
-          <summary>Advanced: Google client ID and YouTube API key</summary>
-          <Field label="Google OAuth client ID" hint={<>{BUILD_GOOGLE_CLIENT_ID ? 'This build already includes one; only fill this to use your own.' : 'Needed once for “Sign in with Google”.'} Create a “Web application” OAuth client in Google Cloud Console, enable YouTube Data API v3 and add <code>{window.location.origin}</code> as an authorised JavaScript origin.</>}>
+          <summary>Advanced: Google client ID</summary>
+          <Field label="Google OAuth client ID" hint={<>{BUILD_GOOGLE_CLIENT_ID ? 'This build already includes one; only fill this to use your own.' : 'Needed once to connect a library in this copy of Tecat.'} Create a “Web application” OAuth client in Google Cloud Console, enable YouTube Data API v3 and add <code>{window.location.origin}</code> as an authorised JavaScript origin.</>}>
             <input className={cls('field', s.googleClientId && !isGoogleClientId(s.googleClientId) && 'invalid')} value={s.googleClientId} placeholder={BUILD_GOOGLE_CLIENT_ID ? 'Built-in (leave empty)' : '123…apps.googleusercontent.com'} onChange={(e) => updateSettings({ googleClientId: e.target.value.trim() })} />
           </Field>
-          <SecretField
-            label="YouTube Data API key (optional)"
-            hint="Lets search and trending work without signing in. Google Cloud Console → APIs & Services → Credentials → API key."
-            saved={secrets.ytApiKey}
-            placeholder="AIza…"
-            onSave={async (v) => ((await saveApiKey(v)) ? (toast(v ? 'API key saved (encrypted)' : 'API key removed', undefined, 'success'), true) : false)}
-            invalidText="That doesn’t look like a YouTube API key (it starts with “AIza”)."
-          />
         </details>
       </section>
 

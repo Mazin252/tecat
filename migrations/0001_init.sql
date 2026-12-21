@@ -1,60 +1,74 @@
 -- Tecat cloud database (Cloudflare D1 / SQLite).
--- Every private row is keyed by user_id; the API only ever reads rows for the
+-- Every private row belongs to one user; the API only ever reads rows for the
 -- signed-in session's user, so users' data is isolated.
 
-CREATE TABLE IF NOT EXISTS users (
-  id TEXT PRIMARY KEY,
-  display_name TEXT,
-  avatar TEXT,
-  email TEXT,
-  created_at INTEGER NOT NULL,
-  updated_at INTEGER NOT NULL
+-- ---- Better Auth tables (its own schema, plus three profile columns on "account") ----
+CREATE TABLE IF NOT EXISTS "user" (
+  "id" TEXT NOT NULL PRIMARY KEY,
+  "name" TEXT NOT NULL,
+  "email" TEXT NOT NULL UNIQUE,
+  "emailVerified" INTEGER NOT NULL,
+  "image" TEXT,
+  "createdAt" DATE NOT NULL,
+  "updatedAt" DATE NOT NULL
 );
 
--- Linked Google / Discord accounts. Tokens are AES-256-GCM encrypted with a
--- server secret (TOKEN_KEY) and never sent to the browser.
-CREATE TABLE IF NOT EXISTS accounts (
-  provider TEXT NOT NULL,
-  provider_user_id TEXT NOT NULL,
-  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  email TEXT,
-  name TEXT,
-  avatar TEXT,
-  scopes TEXT,
-  access_token TEXT,
-  refresh_token TEXT,
-  expires_at INTEGER,
-  profile TEXT,
-  updated_at INTEGER NOT NULL,
-  PRIMARY KEY (provider, provider_user_id)
+CREATE TABLE IF NOT EXISTS "session" (
+  "id" TEXT NOT NULL PRIMARY KEY,
+  "expiresAt" DATE NOT NULL,
+  "token" TEXT NOT NULL UNIQUE,
+  "createdAt" DATE NOT NULL,
+  "updatedAt" DATE NOT NULL,
+  "ipAddress" TEXT,
+  "userAgent" TEXT,
+  "userId" TEXT NOT NULL REFERENCES "user"("id") ON DELETE CASCADE
 );
-CREATE UNIQUE INDEX IF NOT EXISTS accounts_user_provider ON accounts(user_id, provider);
+CREATE INDEX IF NOT EXISTS "session_userId_idx" ON "session"("userId");
 
--- Only a SHA-256 hash of each session id is stored.
-CREATE TABLE IF NOT EXISTS sessions (
-  id_hash TEXT PRIMARY KEY,
-  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  created_at INTEGER NOT NULL,
-  expires_at INTEGER NOT NULL,
-  user_agent TEXT
+-- Google / Discord sign-ins (no tokens kept) and optional permissions
+-- (youtube, discord-servers; tokens encrypted with BETTER_AUTH_SECRET).
+CREATE TABLE IF NOT EXISTS "account" (
+  "id" TEXT NOT NULL PRIMARY KEY,
+  "accountId" TEXT NOT NULL,
+  "providerId" TEXT NOT NULL,
+  "userId" TEXT NOT NULL REFERENCES "user"("id") ON DELETE CASCADE,
+  "accessToken" TEXT,
+  "refreshToken" TEXT,
+  "idToken" TEXT,
+  "accessTokenExpiresAt" DATE,
+  "refreshTokenExpiresAt" DATE,
+  "scope" TEXT,
+  "password" TEXT,
+  "createdAt" DATE NOT NULL,
+  "updatedAt" DATE NOT NULL,
+  "name" TEXT,
+  "email" TEXT,
+  "avatar" TEXT
 );
-CREATE INDEX IF NOT EXISTS sessions_user ON sessions(user_id);
+CREATE INDEX IF NOT EXISTS "account_userId_idx" ON "account"("userId");
+CREATE UNIQUE INDEX IF NOT EXISTS "account_provider_idx" ON "account"("providerId", "accountId");
 
--- Short-lived OAuth state (CSRF protection, PKCE verifier and OIDC nonce stay server-side).
-CREATE TABLE IF NOT EXISTS oauth_states (
-  state TEXT PRIMARY KEY,
-  provider TEXT NOT NULL,
-  verifier TEXT,
-  nonce TEXT,
-  return_to TEXT,
-  link_user_id TEXT,
-  scopes TEXT,
-  created_at INTEGER NOT NULL
+CREATE TABLE IF NOT EXISTS "verification" (
+  "id" TEXT NOT NULL PRIMARY KEY,
+  "identifier" TEXT NOT NULL,
+  "value" TEXT NOT NULL,
+  "expiresAt" DATE NOT NULL,
+  "createdAt" DATE NOT NULL,
+  "updatedAt" DATE NOT NULL
+);
+CREATE INDEX IF NOT EXISTS "verification_identifier_idx" ON "verification"("identifier");
+
+CREATE TABLE IF NOT EXISTS "rateLimit" (
+  "id" TEXT NOT NULL PRIMARY KEY,
+  "key" TEXT NOT NULL UNIQUE,
+  "count" INTEGER NOT NULL,
+  "lastRequest" BIGINT NOT NULL
 );
 
+-- ---- Tecat tables ----
 -- Synced library: settings, favorites, playlists, listening history.
 CREATE TABLE IF NOT EXISTS user_data (
-  user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  user_id TEXT PRIMARY KEY REFERENCES "user"("id") ON DELETE CASCADE,
   data TEXT NOT NULL,
   updated_at INTEGER NOT NULL
 );

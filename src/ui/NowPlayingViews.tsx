@@ -3,15 +3,13 @@ import { useApp, setState } from '../core/store';
 import type { Track } from '../music/types';
 import { useAsync } from './useAsync';
 import { fetchLyrics, activeLine } from '../music/lyrics';
-import { ytAuth } from '../music/auth';
-import * as YT from '../music/youtube';
+import * as YTM from '../music/ytmusic';
 import { seek, playTracks, jumpTo } from '../music/controller';
 import { mixTracks } from '../music/recommend';
 import { Artwork, Avatar, Skeleton } from './common';
 import { navigate } from './router';
 import { cls } from './util';
-import { connectGoogle, googleSignInAvailable } from '../music/google';
-import { IPlay, IGoogle } from './Icons';
+import { IPlay } from './Icons';
 
 export function LyricsView({ track, compact }: { track: Track; compact?: boolean }) {
   const enabled = useApp((s) => s.settings.lyrics);
@@ -57,45 +55,33 @@ export function LyricsView({ track, compact }: { track: Track; compact?: boolean
 }
 
 export function ArtistAbout({ track }: { track: Track }) {
-  const signedIn = useApp((s) => s.secrets.ytApiKey || s.google.status === 'connected');
   const res = useAsync(async (signal) => {
-    if (!track.channelId) return null;
-    const auth = await ytAuth();
-    if (!auth) return null;
-    return YT.channel(track.channelId, auth, signal);
-  }, [track.channelId, signedIn]);
-  const info = res.data;
+    if (track.source !== 'youtube') return null;
+    // The uploader isn't always the artist: fall back to the name.
+    const byName = () => YTM.artistByName(track.artist, signal);
+    return track.channelId ? YTM.artist(track.channelId, signal).catch(byName) : byName();
+  }, [track.channelId, track.artist]);
+  const info = res.data?.info;
   const playMix = async () => playTracks(await mixTracks({ id: `artist:${track.artist}`, kind: 'artist', artist: track.artist, title: '', subtitle: '', artwork: [], hue: 0 }));
   return (
     <div className="about-artist">
       <div className="aa-banner" style={info?.artwork ? { backgroundImage: `url("${info.artwork}")` } : undefined}>
         <div className="aa-head">
-          {res.loading && track.channelId ? <Skeleton w={72} h={72} r={999} /> : <Avatar src={info?.artwork} name={info?.name ?? track.artist} size={72} />}
+          {res.loading ? <Skeleton w={72} h={72} r={999} /> : <Avatar src={info?.artwork} name={info?.name ?? track.artist} size={72} />}
           <div>
             <div className="kicker">About the artist</div>
             <h3>{info?.name ?? track.artist}</h3>
-            {info?.subscribers && <div className="muted small">{Intl.NumberFormat(undefined, { notation: 'compact' }).format(info.subscribers)} followers on YouTube</div>}
           </div>
         </div>
       </div>
       {info?.description && <p className="aa-desc">{info.description.slice(0, 420)}{info.description.length > 420 ? '…' : ''}</p>}
-      {!signedIn && (
-        <p className="muted small">
-          Sign in with Google to see the full artist profile.{' '}
-          {googleSignInAvailable() && (
-            <button className="link-btn inline" onClick={connectGoogle}>
-              <IGoogle size={12} /> Sign in
-            </button>
-          )}
-        </p>
-      )}
       <div className="row-gap wrap">
-        {track.channelId && (
-          <button className="btn small" onClick={() => (navigate(`/music?artist=${track.channelId}`), closeExpanded())}>
+        {info && (
+          <button className="btn small" onClick={() => (navigate(`/music?artist=${info.id}`), closeExpanded())}>
             View artist
           </button>
         )}
-        {!track.channelId && (
+        {!info && (
           <button className="btn small" onClick={() => (navigate(`/music?q=${encodeURIComponent(track.artist)}`), closeExpanded())}>
             Find artist
           </button>

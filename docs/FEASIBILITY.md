@@ -2,17 +2,18 @@
 
 *Phase 1 output. Date: 2026-12-17. Tecat is completely free (no subscriptions, paid tiers or Tecat ads).*
 
-This report records what can be integrated **through official, documented, permitted interfaces**, what was verified live, and what is restricted or unavailable. Nothing below relies on bypassing DRM, authentication, subscriptions, rate limits or platform security, and no ordinary Discord user account is automated.
+This report records what can be integrated **through official, documented, permitted interfaces**, what was verified live, and what is restricted or unavailable. The one exception, the public YouTube Music catalogue, is marked as unofficial below. Nothing relies on bypassing DRM, authentication, subscriptions, rate limits or platform security, and no ordinary Discord user account is automated.
 
 ## 1. YouTube / YouTube Music
 
 | Area | Finding |
 |---|---|
-| Public API for YouTube **Music** | None. YouTube Music's own client uses private endpoints; using them (as unofficial libraries do) would violate the YouTube Terms of Service. **Not used.** |
+| Public API for YouTube **Music** | None from Google. Tecat reads the **public** catalogue (search, charts, artists, albums, public and unlisted playlists) anonymously through YouTube Music's own web interface with [YouTube.js](https://github.com/LuanRT/YouTube.js) (MIT), in `api/music.ts`. This interface is **unofficial**: it can change or be blocked without notice, and YouTube's terms do not offer it to third parties. No account, cookie, key or token is ever sent to it, and private data is never read this way. |
+| Music only | Each item has a `musicVideoType` (rules as documented by [ytmusicapi](https://github.com/sigma67/ytmusicapi), MIT). Official audio and official music videos are kept; user uploads only if YouTube Music itself lists them as a song; everything else is dropped. |
 | Playback | **YouTube IFrame Player API** (official). The audio/video stays inside YouTube's own player, so ads, region locks, age gates, account and Premium rules are enforced by YouTube. Tecat cannot and does not extract audio streams. |
-| Catalogue | **YouTube Data API v3**: `search` (video/channel/playlist, `videoCategoryId=10` music), `videos`, `channels`, `playlists`, `playlistItems`. Requires an API key (free, daily quota ≈ 10 000 units; each search costs 100 units — Tecat runs 3 searches + 1 videos call per query). |
-| Account data | Google OAuth (Google Identity Services token model) with **`youtube.readonly`** only: the user's playlists (`playlists?mine=true`) and liked videos (`videos?myRating=like`). Write scopes are not requested. |
-| Recommendations | The Data API removed `relatedToVideoId` (2023). Tecat builds **local** recommendations from listening history (searches the user's most-played artist). |
+| Private library | Optional and separate from signing in: Google OAuth with **`youtube.readonly`** and the YouTube Data API v3 (own playlists, likes, follows; then reduced to music). This is a *sensitive* scope: **Google must verify the app** before everyone can use it. Until then only listed test accounts can (100 at most). |
+| Without that permission | Public/unlisted playlist **links** (kept in sync) and **Google Takeout** files (private playlists, saved songs, history; read on the device). |
+| Recommendations | Built on the device from history, favorites and imported music, with charts and artist pages from the public catalogue. |
 | Background playback | Allowed while the app is open; the embedded player must remain visible (Tecat keeps a video dock / mini player on screen). Screen-off/locked playback is not offered. |
 | Player visibility size | Tecat keeps the player at 356×200 (290×200 next to the side panel) as an estimate of the policy minimum — **open question**, see §6. |
 | Desktop webview | YouTube's embed needs a normal http(s) origin/referrer; the desktop shell therefore serves the UI from `http://localhost:14523` via the official `tauri-plugin-localhost`. |
@@ -23,7 +24,7 @@ This report records what can be integrated **through official, documented, permi
 
 | Area | Finding |
 |---|---|
-| Account connection | **OAuth2** (implicit grant, scopes `identify guilds`) using the user's own Discord application ID. Gives profile + server list. Token kept encrypted; revocation via `/oauth2/token/revoke` plus local deletion. |
+| Account connection | **OAuth2** on the Tecat server: `identify email` to sign in, and `guilds` only as a separate optional permission. (Without the server: implicit grant with your own application ID.) Token kept encrypted; revocation via `/oauth2/token/revoke` plus local deletion. |
 | Server channels, messages, DMs, voice | **Unavailable to apps acting as a user.** Reading/sending a user's messages or joining voice as the user requires automating the account ("self-bot"), which Discord forbids. Tecat links to `https://discord.com/channels/<guild>` to open the official app instead. |
 | Sharing into channels | **Channel webhooks** created by the user (Server → Integrations). Execute-webhook is documented and verified CORS-readable from a web page. |
 | Rich Presence | Only via the **local Discord client's IPC socket** — reachable from native code, not from a web page. Implemented in the Tauri shell (Rust `discord-rich-presence`). Web build reports "unavailable" rather than faking it. |
@@ -46,8 +47,10 @@ Only control messages (track id, play/pause/seek, votes, reactions, chat) are ex
 |---|---|---|
 | Price | Supported | Free — no subscriptions or paid tiers |
 | Play YouTube music | Supported | Official IFrame player (verified live) |
-| Search, artists, albums/playlists | Supported | Data API v3 with user's key or Google sign-in |
-| Your YouTube playlists & likes | Supported | `youtube.readonly` |
+| Search, charts, artists, albums, playlists | Supported (unofficial interface) | Public YouTube Music catalogue, no sign-in |
+| Import and sync a playlist link; Takeout import | Supported | No Google permission needed |
+| Google / Discord sign-in | Supported | Name, picture, email only; no sensitive scopes |
+| Private playlists, likes, artists automatically | Needs Google's verification | `youtube.readonly`, optional |
 | YouTube Music library / uploads / Premium-only audio | Unavailable | No public API |
 | Official recommendations | Restricted | Local recommendations instead |
 | Background / screen-off playback | Restricted | Visible player required |

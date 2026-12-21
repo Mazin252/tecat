@@ -1,11 +1,9 @@
 // Home shelves (ideas borrowed from Spotify/Apple Music home screens), built only
-// from official data: your history and favorites (local), your YouTube likes,
-// playlists and subscriptions (Google sign-in), and YouTube's public charts.
-// Results are cached to keep YouTube API quota use low.
+// from your history and favorites (on this device), your YouTube Music library if
+// you connected or imported it, and YouTube Music's public charts and artists.
 import { getState } from '../core/store';
 import type { PlaylistSummary, Track } from './types';
-import { ytAuth } from './auth';
-import * as YT from './youtube';
+import * as YTM from './ytmusic';
 import { shuffleArray } from './queue';
 import { hashHue } from '../ui/util';
 
@@ -26,7 +24,7 @@ export interface Mix {
   hue: number;
 }
 
-const PREFIX = 'tecat:v1:shelf:';
+const PREFIX = 'tecat:v1:shelf2:';
 
 function cacheGet<T>(key: string, maxAgeMs: number): T | null {
   try {
@@ -97,7 +95,7 @@ export function mixes(): Mix[] {
     const arts = known.filter((t) => t.artist === seed.name).slice(0, 4).map((t) => t.artwork ?? '');
     out.push({ id: `artist:${seed.name}`, kind: 'artist', artist: seed.name, title: `${seed.name} Mix`, subtitle: [seed.name, ...others].join(', '), artwork: arts.length ? arts : [seed.artwork ?? ''], hue: hashHue(seed.name) });
   });
-  if (getState().google.liked.length) out.push({ id: 'liked', kind: 'liked', title: 'Liked Songs Mix', subtitle: 'Your YouTube likes', artwork: getState().google.liked.slice(0, 4).map((t) => t.artwork ?? ''), hue: 300 });
+  if (getState().google.liked.length) out.push({ id: 'liked', kind: 'liked', title: 'Liked Songs Mix', subtitle: 'Your YouTube Music likes', artwork: getState().google.liked.slice(0, 4).map((t) => t.artwork ?? ''), hue: 300 });
   out.push({ id: 'discover', kind: 'discover', title: 'Discover Mix', subtitle: 'Popular songs you haven’t played', artwork: [], hue: 255 });
   return out;
 }
@@ -109,15 +107,14 @@ export async function mixTracks(mix: Mix): Promise<Track[]> {
   if (mix.kind === 'liked') return shuffleArray(getState().google.liked);
   if (mix.kind === 'discover') {
     const played = new Set(known.map((t) => t.id));
-    const t = (await trendingForYou()) ?? [];
+    const t = await trendingForYou();
     return shuffleArray(t.filter((x) => !played.has(x.id)));
   }
   const artist = mix.artist!;
   const local = known.filter((t) => t.artist === artist);
   let remote = cacheGet<Track[]>(`songs:${artist}`, 12 * 3600_000);
   if (!remote) {
-    const auth = await ytAuth();
-    remote = auth ? await YT.songsBy(artist, auth, 20).catch(() => []) : [];
+    remote = (await artistInfo({ name: artist, weight: 1 }).catch(() => null))?.tracks.slice(0, 20) ?? [];
     if (remote.length) cacheSet(`songs:${artist}`, remote);
   }
   // Mix the artist with a sprinkle of your other favourites (like Spotify's Daily Mix).
@@ -132,61 +129,43 @@ export function regionCode(): string {
   return m ? m[1].toUpperCase() : 'US';
 }
 
-/** YouTube's music chart for your region, ordered so artists you like come first. */
-export async function trendingForYou(signal?: AbortSignal): Promise<Track[] | null> {
+/** Songs, albums and singles of an artist (cached for half a day). */
+async function artistInfo(seed: Seed, signal?: AbortSignal): Promise<YTM.MusicArtist> {
+  const key = `artist:${seed.name.toLowerCase()}`;
+  const cached = cacheGet<YTM.MusicArtist>(key, 12 * 3600_000);
+  if (cached) return cached;
+  // The saved channel can be an uploader rather than the artist: fall back to the name.
+  const a = seed.channelId ? await YTM.artist(seed.channelId, signal).catch(() => YTM.artistByName(seed.name, signal)) : await YTM.artistByName(seed.name, signal);
+  cacheSet(key, a);
+  return a;
+}
+
+/** YouTube Music's chart for your region, ordered so artists you like come first. */
+export async function trendingForYou(signal?: AbortSignal): Promise<Track[]> {
   const region = regionCode();
   let list = cacheGet<Track[]>(`trending:${region}`, 3 * 3600_000);
   if (!list) {
-    const auth = await ytAuth();
-    if (!auth) return null;
-    list = await YT.trending(auth, region, signal);
+    list = (await YTM.charts(region, signal)).tracks;
     cacheSet(`trending:${region}`, list);
   }
   const liked = new Set(seedArtists(20).map((s) => s.name.toLowerCase()));
   return list.slice().sort((a, b) => Number(liked.has(b.artist.toLowerCase())) - Number(liked.has(a.artist.toLowerCase())));
 }
 
-export async function albumsForYou(signal?: AbortSignal): Promise<PlaylistSummary[] | null> {
-  const seeds = seedArtists(3);
-  if (!seeds.length) return [];
-  const key = `albums:${seeds.map((s) => s.name).join('|')}`;
-  const cached = cacheGet<PlaylistSummary[]>(key, 12 * 3600_000);
-  if (cached) return cached;
-  const auth = await ytAuth();
-  if (!auth) return null;
-  const lists = await Promise.all(seeds.map((s) => YT.albumsFor(s.name, auth, signal).then((l) => l.slice(0, 4)).catch(() => [])));
+const uniqLists = (lists: PlaylistSummary[]) => {
   const seen = new Set<string>();
-  const out = lists.flat().filter((l) => !seen.has(l.id) && seen.add(l.id));
-  cacheSet(key, out);
-  return out;
+  return lists.filter((l) => !seen.has(l.id) && seen.add(l.id));
+};
+
+export async function albumsForYou(signal?: AbortSignal): Promise<PlaylistSummary[]> {
+  const artists = await Promise.all(seedArtists(4).map((s) => artistInfo(s, signal).catch(() => null)));
+  return uniqLists(artists.flatMap((a) => (a?.albums ?? []).slice(0, 4).map((l) => ({ ...l, owner: l.owner || a!.info.name }))));
 }
 
-/** Recent uploads (last 90 days) from artists you follow or play. */
-export async function newReleases(signal?: AbortSignal): Promise<Track[] | null> {
-  const s = getState();
-  const ids = [...new Set([...s.google.artists.map((a) => a.id), ...seedArtists(25).map((x) => x.channelId)].filter((x): x is string => !!x))].slice(0, 25);
-  if (!ids.length) return [];
-  const key = `new:${ids.length}:${ids.slice(0, 5).join(',')}`;
-  const cached = cacheGet<Track[]>(key, 6 * 3600_000);
-  if (cached) return cached;
-  const auth = await ytAuth();
-  if (!auth) return null;
-  const uploads = await YT.uploadsPlaylists(ids, auth, signal);
-  const since = Date.now() - 90 * 86400_000;
-  const found: { videoId: string; publishedAt: number }[] = [];
-  const queue = [...uploads.values()];
-  // Small concurrency limit to be gentle with the API.
-  await Promise.all(
-    Array.from({ length: 5 }, async () => {
-      while (queue.length) {
-        const pl = queue.shift()!;
-        const items = await YT.latestItems(pl, auth, 5, signal).catch(() => []);
-        found.push(...items.filter((i) => i.publishedAt >= since));
-      }
-    }),
-  );
-  found.sort((a, b) => b.publishedAt - a.publishedAt);
-  const tracks = await YT.videos([...new Set(found.map((f) => f.videoId))].slice(0, 24), auth, signal);
-  cacheSet(key, tracks);
-  return tracks;
+/** Albums and singles from this year and last by the artists you play and follow. */
+export async function newReleases(signal?: AbortSignal): Promise<PlaylistSummary[]> {
+  const since = new Date().getFullYear() - 1;
+  const artists = await Promise.all(seedArtists(8).map((s) => artistInfo(s, signal).catch(() => null)));
+  const all = artists.flatMap((a) => [...(a?.singles ?? []).slice(0, 3), ...(a?.albums ?? []).slice(0, 2)].map((l) => ({ ...l, owner: l.owner || a!.info.name })));
+  return uniqLists(all.filter((l) => (l.year ?? 0) >= since)).sort((a, b) => (b.year ?? 0) - (a.year ?? 0)).slice(0, 24);
 }

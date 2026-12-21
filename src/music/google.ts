@@ -87,7 +87,8 @@ export async function connectGoogle() {
       },
       error_callback: (e) => setG({ status: 'error', error: e?.message ?? 'The Google sign-in window was closed.' }),
     });
-    client.requestAccessToken({ prompt: getState().google.remembered ? '' : 'consent' });
+    // First sign-in always shows Google's account list; Google adds its consent screen when needed.
+    client.requestAccessToken({ prompt: getState().google.remembered ? '' : 'select_account' });
   } catch (e) {
     setG({ status: 'error', error: (e as Error).message });
   }

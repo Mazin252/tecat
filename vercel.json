@@ -1,7 +1,7 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": "vite",
-  "buildCommand": "VITE_RELEASES_REPO=Mazin252/tecat npm run build",
+  "buildCommand": "VITE_RELEASES_REPO=Mazin252/tecat VITE_GOOGLE_CLIENT_ID=502862290951-oqm0vueevlqiu61b9te7948sv72ftjfh.apps.googleusercontent.com npm run build",
   "outputDirectory": "dist",
   "headers": [
     {

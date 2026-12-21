@@ -1,0 +1,23 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "Least-privilege permissions for the main window. Only the app's own UI origin may call native commands.",
+  "windows": [
+    "main"
+  ],
+  "remote": {
+    "urls": [
+      "http://localhost:14523/*",
+      "http://localhost:14523"
+    ]
+  },
+  "permissions": [
+    "core:default",
+    "updater:default"
+  ],
+  "platforms": [
+    "windows",
+    "linux",
+    "macOS"
+  ]
+}

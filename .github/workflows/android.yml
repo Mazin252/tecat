@@ -1,0 +1,70 @@
+# Builds the Tecat Android APK with Tauri 2 (runs on tags v* or manually).
+# The APK is saved as a downloadable workflow artifact ("Tecat-android").
+# Optional repository secrets:
+#   GOOGLE_CLIENT_ID, DISCORD_CLIENT_ID                      built in so users just press "Sign in"
+#   ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS   release-signed APK
+#   (without them the APK is debug-signed: installable by sideloading, not for the Play Store)
+name: android-apk
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-22.04
+    env:
+      NDK_VERSION: 27.0.12077973
+      VITE_GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
+      VITE_DISCORD_CLIENT_ID: ${{ secrets.DISCORD_CLIENT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - uses: android-actions/setup-android@v3
+      - name: Android SDK packages
+        run: sdkmanager "ndk;${NDK_VERSION}" "platforms;android-34" "build-tools;34.0.0"
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,armv7-linux-androideabi,i686-linux-android,x86_64-linux-android
+      - run: npm ci
+      - name: Generate the Android project
+        run: npx tauri android init --ci
+        env:
+          NDK_HOME: ${{ env.ANDROID_HOME }}/ndk/${{ env.NDK_VERSION }}
+      - name: Build APK (release-signed when a keystore secret exists, otherwise debug-signed)
+        env:
+          NDK_HOME: ${{ env.ANDROID_HOME }}/ndk/${{ env.NDK_VERSION }}
+          KS_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KS_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          mkdir -p out
+          if [ -n "$KS_B64" ]; then
+            npx tauri android build --apk
+            echo "$KS_B64" | base64 -d > ks.jks
+            UNSIGNED=$(find src-tauri/gen/android/app/build/outputs/apk -name "*release-unsigned.apk" | head -1)
+            BT=$ANDROID_HOME/build-tools/34.0.0
+            $BT/zipalign -p 4 "$UNSIGNED" aligned.apk
+            $BT/apksigner sign --ks ks.jks --ks-pass env:KS_PASS --ks-key-alias "$KS_ALIAS" --out out/Tecat.apk aligned.apk
+            rm ks.jks
+          else
+            npx tauri android build --apk --debug
+            cp "$(find src-tauri/gen/android/app/build/outputs/apk -name "*.apk" | head -1)" out/Tecat-debug.apk
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Tecat-android
+          path: out/*.apk
+      # On version tags, attach the APK to the GitHub release so the download page offers it.
+      - name: Add APK to the release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: out/*.apk

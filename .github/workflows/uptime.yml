@@ -1,0 +1,19 @@
+# Free uptime monitor: checks the live site every 30 minutes. If the check fails,
+# GitHub emails the repository owner (Actions failure notifications).
+# Set repository variable SITE_URL, e.g. https://tecat.your-name.workers.dev
+name: uptime
+
+on:
+  schedule:
+    - cron: '*/30 * * * *'
+  workflow_dispatch:
+
+jobs:
+  health:
+    runs-on: ubuntu-latest
+    if: ${{ vars.SITE_URL != '' }}
+    steps:
+      - name: Website loads
+        run: curl -fsS --max-time 20 -o /dev/null -w "home %{http_code} in %{time_total}s\n" "${{ vars.SITE_URL }}/"
+      - name: API and database healthy
+        run: curl -fsS --max-time 20 "${{ vars.SITE_URL }}/api/health"

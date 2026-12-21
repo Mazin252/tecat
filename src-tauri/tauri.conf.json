@@ -1,0 +1,64 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Tecat",
+  "version": "0.1.0",
+  "identifier": "app.tecat.desktop",
+  "build": {
+    "frontendDist": "../dist",
+    "devUrl": "http://localhost:1420",
+    "beforeDevCommand": "npx vite",
+    "beforeBuildCommand": "npm run build"
+  },
+  "app": {
+    "windows": [],
+    "security": {
+      "csp": "default-src 'self'; script-src 'self' https://www.youtube.com https://accounts.google.com/gsi/client; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style; img-src 'self' data: blob: https://i.ytimg.com https://yt3.ggpht.com https://yt3.googleusercontent.com https://lh3.googleusercontent.com https://cdn.discordapp.com; media-src 'self' blob:; frame-src https://www.youtube.com https://www.youtube-nocookie.com https://accounts.google.com; connect-src 'self' ipc: http://ipc.localhost https://www.googleapis.com https://oauth2.googleapis.com https://www.youtube.com https://discord.com https://api.github.com https://lrclib.net https://i.ytimg.com https://accounts.google.com ws: wss:; manifest-src 'self'; worker-src 'self'; font-src 'self' data:; object-src 'none'; base-uri 'self'"
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": [
+      "nsis",
+      "msi",
+      "appimage",
+      "deb"
+    ],
+    "createUpdaterArtifacts": true,
+    "category": "Music",
+    "shortDescription": "Free social music: listen together, share to Discord",
+    "longDescription": "Tecat combines YouTube playback and Discord through official integrations: listening rooms, collaborative queues, votes, reactions and local listening stats. Completely free.",
+    "copyright": "Tecat contributors",
+    "license": "MIT",
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.ico",
+      "icons/icon.png"
+    ],
+    "linux": {
+      "deb": {
+        "depends": [
+          "libwebkit2gtk-4.1-0",
+          "libgtk-3-0"
+        ]
+      }
+    },
+    "windows": {
+      "nsis": {
+        "installMode": "currentUser"
+      }
+    },
+    "android": {
+      "minSdkVersion": 24
+    }
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "REPLACE_WITH_OUTPUT_OF__npx_tauri_signer_generate",
+      "endpoints": [
+        "https://github.com/OWNER/tecat/releases/latest/download/latest.json"
+      ]
+    }
+  }
+}

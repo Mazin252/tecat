@@ -1,0 +1,21 @@
+# Maintainer: Tecat contributors
+# Repackages the official .deb release for Arch Linux and Arch-based distributions.
+pkgname=tecat-bin
+pkgver=${PKGVER:-0.1.0}
+pkgrel=1
+pkgdesc="Free social music app: YouTube playback, Discord sharing, listening rooms"
+arch=('x86_64')
+url="https://github.com/OWNER/tecat"
+license=('MIT')
+depends=('webkit2gtk-4.1' 'gtk3' 'libsecret')
+optdepends=('discord: Rich Presence (now playing on your Discord profile)'
+            'gnome-keyring: secure credential storage (or KWallet with Secret Service)')
+provides=('tecat')
+conflicts=('tecat')
+source=("https://github.com/OWNER/tecat/releases/download/v${pkgver}/Tecat_${pkgver}_amd64.deb")
+sha256sums=('SKIP')
+
+package() {
+  bsdtar -xf data.tar.gz -C "$pkgdir" 2>/dev/null || bsdtar -xf data.tar.xz -C "$pkgdir" 2>/dev/null || bsdtar -xf data.tar.zst -C "$pkgdir"
+  chmod -R u=rwX,go=rX "$pkgdir"
+}

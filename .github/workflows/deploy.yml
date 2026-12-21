@@ -1,0 +1,46 @@
+# Automatic deployment to Cloudflare (free plan) on every push to main.
+# Repository secrets needed (Settings → Secrets and variables → Actions):
+#   CLOUDFLARE_API_TOKEN   (Cloudflare dashboard → My Profile → API Tokens → "Edit Cloudflare Workers" template + D1 edit)
+#   CLOUDFLARE_ACCOUNT_ID
+# OAuth keys and TOKEN_KEY live in Cloudflare as Worker secrets (set once with `npm run cloud:setup`).
+# Optional repository variables: TWA_PACKAGE, TWA_SHA256 (Android app link verification).
+name: deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency: deploy-production
+
+jobs:
+  deploy:
+    # Off until repository variable CLOUDFLARE_DEPLOY is set to 'on'.
+    if: ${{ vars.CLOUDFLARE_DEPLOY == 'on' }}
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - name: Tests (unit, integration, Worker in the Cloudflare runtime)
+        run: npm test
+        env: { WRANGLER_SEND_METRICS: 'false' }
+      - name: Build the website
+        run: npm run build
+        env:
+          VITE_RELEASES_REPO: ${{ github.repository }}
+          TWA_PACKAGE: ${{ vars.TWA_PACKAGE }}
+          TWA_SHA256: ${{ vars.TWA_SHA256 }}
+      - name: Database migrations
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: d1 migrations apply tecat --remote
+      - name: Deploy
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: deploy

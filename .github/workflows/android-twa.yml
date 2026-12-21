@@ -1,0 +1,74 @@
+# Tecat Android APK as a Trusted Web Activity (Bubblewrap): the app opens the
+# live Tecat site full-screen inside Chrome, so Google sign-in, cookies, the
+# YouTube player and updates all work exactly like the website.
+# Needs repository variable SITE_URL (e.g. https://tecat.your-name.workers.dev).
+# Recommended secrets (keep the SAME key forever, or phones can't update the app):
+#   TWA_KEYSTORE_BASE64, TWA_KEYSTORE_PASSWORD
+# After the first build, copy the printed SHA-256 fingerprint into repository
+# variable TWA_SHA256 (and TWA_PACKAGE=app.tecat.twa) and redeploy the site, so
+# Android verifies the app and hides the browser address bar.
+name: android-apk-twa
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-22.04
+    if: ${{ vars.SITE_URL != '' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - uses: android-actions/setup-android@v3
+      - name: Install Bubblewrap
+        run: |
+          npm install -g @bubblewrap/cli
+          mkdir -p ~/.bubblewrap
+          echo "{\"jdkPath\":\"$JAVA_HOME\",\"androidSdkPath\":\"$ANDROID_HOME\"}" > ~/.bubblewrap/config.json
+      - name: Signing key
+        env:
+          KS_B64: ${{ secrets.TWA_KEYSTORE_BASE64 }}
+          KS_PASS: ${{ secrets.TWA_KEYSTORE_PASSWORD }}
+        run: |
+          cd twa
+          if [ -n "$KS_B64" ]; then
+            echo "$KS_B64" | base64 -d > tecat.keystore
+          else
+            echo "::warning::No TWA_KEYSTORE_BASE64 secret — generating a throwaway key. Store a permanent one so users can update the app."
+            KS_PASS=temporary-pass
+            keytool -genkeypair -keystore tecat.keystore -alias tecat -keyalg RSA -keysize 2048 -validity 10000 -storepass "$KS_PASS" -keypass "$KS_PASS" -dname "CN=Tecat"
+          fi
+          echo "KS_PASS=${KS_PASS}" >> "$GITHUB_ENV"
+          echo "### Android signing fingerprint (set as TWA_SHA256)" >> "$GITHUB_STEP_SUMMARY"
+          keytool -list -v -keystore tecat.keystore -alias tecat -storepass "$KS_PASS" | grep "SHA256:" | sed 's/.*SHA256: //' >> "$GITHUB_STEP_SUMMARY"
+      - name: Generate the Android project
+        run: |
+          HOST=$(echo "${{ vars.SITE_URL }}" | sed -E 's#^https?://##; s#/.*$##')
+          VERSION=$(node -p "require('./package.json').version")
+          CODE=${{ github.run_number }}
+          sed -e "s/__HOST__/$HOST/g" -e "s/__VERSION__/$VERSION/" -e "s/__CODE__/$CODE/" twa/twa-manifest.template.json > twa/twa-manifest.json
+          cd twa && bubblewrap update --skipVersionUpgrade
+      - name: Build signed APK
+        env:
+          BUBBLEWRAP_KEYSTORE_PASSWORD: ${{ env.KS_PASS }}
+          BUBBLEWRAP_KEY_PASSWORD: ${{ env.KS_PASS }}
+        run: |
+          cd twa && bubblewrap build --skipPwaValidation
+          mkdir -p ../out && cp app-release-signed.apk ../out/Tecat.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Tecat-android-apk
+          path: out/Tecat.apk
+      - name: Add APK to the release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: out/Tecat.apk

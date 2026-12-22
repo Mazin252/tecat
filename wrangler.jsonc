@@ -22,7 +22,7 @@
       "binding": "DB",
       "database_name": "tecat",
       // Filled in by `npm run cloud:setup` (wrangler d1 create tecat).
-      "database_id": "00000000-0000-0000-0000-000000000000",
+      "database_id": "273d514c-4556-4826-9e72-fd3d36ef5a9e",
       "migrations_dir": "migrations"
     }
   ],

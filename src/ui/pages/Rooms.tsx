@@ -156,9 +156,9 @@ function RoomView() {
             <button className="btn ghost" onClick={() => copyText(link, 'Invite link copied')}>
               <ILink size={15} /> Invite
             </button>
-            <button className="btn ghost" onClick={() => shareRoomToDiscord(room.name, room.code, link)} disabled={!webhook} title={webhook ? 'Post an invite to your Discord channel' : 'Link a Discord channel webhook in Settings first'}>
+            {webhook && <button className="btn ghost" onClick={() => shareRoomToDiscord(room.name, room.code, link)}>
               <IDiscord size={15} /> Share to Discord
-            </button>
+            </button>}
             {room.hostId === me && (
               <button
                 className="btn ghost icon"

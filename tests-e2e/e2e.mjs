@@ -224,6 +224,22 @@ try {
   );
   check('UI frame rate (headless, idle)', fps >= 30, `${fps} fps`);
 
+  // A site without Discord sign-in shows nothing that needs a Discord account.
+  const c = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  c.setDefaultTimeout(10_000);
+  await c.route('**/api/me', (r) => r.fulfill({ json: { server: 'tecat', configured: { google: true, discord: false }, user: null, accounts: {} } }));
+  const n = await c.newPage();
+  watch(n, 'no-discord');
+  const left = [];
+  for (const path of ['/', '/community', '/settings']) {
+    await n.goto(base + path);
+    await n.waitForSelector(path === '/settings' ? '.cloud-card' : '.page-title');
+    if (await n.locator('button:has-text("Connect Discord"), :text("Discord app ID"), :text("Discord application ID"), :text("Google or Discord")').count()) left.push(path);
+    if (path === '/community') await n.screenshot({ path: join(shots, 'community-no-discord.png') });
+  }
+  check('No Discord buttons when Discord is not set up', !left.length, left.join(', '));
+  await c.close();
+
   check('No uncaught page errors', errors.length === 0, errors.slice(0, 3).join(' | '));
 } catch (e) {
   check('E2E flow', false, String(e?.message ?? e).split('\n').slice(0, 4).join(' ') + ' ' + errors.slice(0, 3).join(' | '));

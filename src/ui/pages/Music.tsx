@@ -3,6 +3,7 @@ import { useLocation, navigate } from '../router';
 import { useAsync } from '../useAsync';
 import * as YTM from '../../music/ytmusic';
 import { loadPlaylist } from '../../music/importer';
+import { getState } from '../../core/store';
 import { parseYouTubeLink } from '../../core/validate';
 import { count, Artwork, Empty, RowsSkeleton, SectionHead, Skeleton, openMenuAt } from '../common';
 import { TrackList } from '../TrackList';
@@ -236,7 +237,7 @@ function PlaylistView({ id }: { id: string }) {
             </button>
             <button className="btn ghost icon" aria-label="More" disabled={!d} onClick={(e) => d && openMenuAt(e.currentTarget, [
               { label: 'Save to my library', icon: <IPlus size={16} />, onSelect: () => createPlaylist(info.title, d.tracks, info.id) },
-              { label: 'Share to Discord', icon: <IDiscord size={16} />, onSelect: () => sharePlaylistToDiscord(info) },
+              ...(getState().secrets.webhook ? [{ label: 'Share to Discord', icon: <IDiscord size={16} />, onSelect: () => sharePlaylistToDiscord(info) }] : []),
               { label: 'Copy link', icon: <ILink size={16} />, onSelect: () => copyText(playlistUrl(info.id)) },
               { label: 'Open on YouTube Music', icon: <IExternal size={16} />, onSelect: () => window.open(playlistUrl(info.id), '_blank', 'noopener') },
             ])}>

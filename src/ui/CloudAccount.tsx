@@ -29,7 +29,7 @@ export function CloudAccount() {
         <IShield size={20} />
         <div className="tl-text">
           <b>Tecat account</b>
-          <span className="muted small">Sign in with Google or Discord to keep your library, playlists and settings on all your devices. This only shares your name, picture and email with Tecat.</span>
+          <span className="muted small">Sign in with {[configured.google && 'Google', configured.discord && 'Discord'].filter(Boolean).join(' or ') || 'your account'} to keep your library, playlists and settings on all your devices. This only shares your name, picture and email with Tecat.</span>
         </div>
         <div className="row-gap wrap">
           {configured.google && (
@@ -56,7 +56,7 @@ export function CloudAccount() {
         </span>
         <span className="row-gap wrap" style={{ marginTop: 6 }}>
           {accounts.google ? <Badge tone="ok">Google</Badge> : <Badge>Google not linked</Badge>}
-          {accounts.discord ? <Badge tone="ok">Discord</Badge> : <Badge>Discord not linked</Badge>}
+          {accounts.discord ? <Badge tone="ok">Discord</Badge> : configured.discord && <Badge>Discord not linked</Badge>}
         </span>
       </div>
       <div className="row-gap wrap">
@@ -92,7 +92,7 @@ export function CloudAccount() {
       </div>
       {confirm && (
         <Modal title="Delete your Tecat account?" onClose={() => setConfirm(false)}>
-          <p className="muted">This cancels any library or server-list access you gave and permanently deletes your cloud profile, synced library and settings. Your Google and Discord accounts themselves are not affected.</p>
+          <p className="muted">This cancels any library or server-list access you gave and permanently deletes your cloud profile, synced library and settings. The account you sign in with is not affected.</p>
           <div className="row-gap end">
             <button className="btn ghost" onClick={() => setConfirm(false)}>
               Cancel

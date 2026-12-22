@@ -1,4 +1,4 @@
-import { discordLoginAvailable } from '../../social/discord';
+import { discordLoginAvailable, useDiscordOn } from '../../social/discord';
 import { useApp, displayName } from '../../core/store';
 import { Artwork, Avatar, Badge, Empty, SectionHead } from '../common';
 import { avatarUrl, guildIconUrl, guildLink, startDiscordLogin, disconnectDiscord, loadDiscord, postToWebhook } from '../../social/discord';
@@ -13,6 +13,8 @@ export default function Community() {
   const d = useApp((s) => s.discord);
   useApp((s) => s.settings.discordClientId);
   useApp((s) => s.cloud.me);
+  const on = useDiscordOn();
+  const me = useApp((s) => s.cloud.me?.user ?? null);
   const clientId = discordLoginAvailable();
   const needsServers = useApp((s) => s.cloud.mode === 'server' && !!s.cloud.me?.user && !s.cloud.me.discordServers);
   const presence = useApp((s) => s.presence);
@@ -38,14 +40,14 @@ export default function Community() {
       <div className="kicker">Community</div>
       <h1 className="page-title">Your people, your sound</h1>
 
-      <div className="two-col wide-left">
+      <div className={on ? 'two-col wide-left' : undefined}>
         <section className="profile-card glass-strong">
           <div className="pc-banner" />
           <div className="pc-main">
-            <Avatar src={avatarUrl(d.user)} name={name} size={84} ring="var(--accent)" />
+            <Avatar src={avatarUrl(d.user) ?? me?.avatar ?? undefined} name={name} size={84} ring="var(--accent)" />
             <div>
               <h2>{name}</h2>
-              <p className="muted">{d.user ? `@${d.user.username}` : 'Local profile'} · Community music profile</p>
+              <p className="muted">{d.user ? `@${d.user.username}` : me ? 'Signed in' : 'Local profile'} · Community music profile</p>
             </div>
           </div>
           <div className="pc-stats">
@@ -76,16 +78,22 @@ export default function Community() {
             </div>
           )}
           <div className="hero-actions">
-            <button className="btn primary" onClick={shareProfile} disabled={!webhook} title={webhook ? '' : 'Link a Discord channel webhook in Settings'}>
-              <IShare size={15} /> Share profile to Discord
-            </button>
+            {webhook ? (
+              <button className="btn primary" onClick={shareProfile}>
+                <IShare size={15} /> Share profile to Discord
+              </button>
+            ) : (
+              <button className="btn primary" onClick={() => navigate('/rooms?new=1')}>
+                <IRooms size={15} /> Listen with friends
+              </button>
+            )}
             <button className="btn ghost" onClick={() => navigate('/activity')}>
               See stats
             </button>
           </div>
         </section>
 
-        <section className="glass-soft pad-lg">
+        {on && <section className="glass-soft pad-lg">
           <SectionHead title="Discord" />
           {d.status === 'connected' && d.user ? (
             <>
@@ -127,10 +135,10 @@ export default function Community() {
               <div className="muted small">{presence.detail || 'Shows your current song on your Discord profile.'}</div>
             </div>
           </div>
-        </section>
+        </section>}
       </div>
 
-      <section>
+      {on && <section>
         <SectionHead kicker="Discord" title="Your servers" />
         {d.status !== 'connected' ? (
           <Empty icon={<IDiscord size={26} />} title="Connect Discord to see your servers" body="Start music sessions for a server and jump into its channels in the Discord app." />
@@ -161,7 +169,7 @@ export default function Community() {
             ))}
           </div>
         )}
-      </section>
+      </section>}
 
       <section>
         <SectionHead kicker="Transparency" title="What works, and how" />
@@ -171,7 +179,7 @@ export default function Community() {
             <span>Status</span>
             <span>How</span>
           </div>
-          {CAPABILITIES.map((c) => (
+          {CAPABILITIES.filter((c) => on || !c.discordAccount).map((c) => (
             <div key={c.feature} className="cap-row" role="row">
               <span>{c.feature}</span>
               <span>

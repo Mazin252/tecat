@@ -84,7 +84,7 @@ export default function Download() {
             [<ISpark size={22} />, 'Made for you', 'Listen again, song mixes, trending songs for you, albums for you and new releases.'],
             [<ILyrics size={22} />, 'Live lyrics', 'Lines light up as the song plays. Tap a line to jump to it.'],
             [<IRooms size={22} />, 'Listening rooms', 'Hear the same song at the same moment with friends, vote on what plays next and react.'],
-            [<IDiscord size={22} />, 'Discord built in', 'Share songs and room invites to your server and show what you’re playing.'],
+            [<IDiscord size={22} />, 'Share anywhere', 'Send a room link to friends, or post songs and invites straight into a Discord channel.'],
             [<IShield size={22} />, 'Private and free', 'Read-only access, keys encrypted on your device, no ads from Tecat, no paid tiers.'],
           ].map(([icon, title, body], i) => (
             <div key={i} className="feature glass-soft">
@@ -175,7 +175,7 @@ export default function Download() {
           ['Do I have to connect my Google account?', 'No. Playlist links and Google Takeout files work without any Google permission. Loading a private library automatically is optional and read-only; until Google has verified Tecat, it only works for invited test accounts.'],
           ['Can Tecat download songs from YouTube?', 'No. That isn’t allowed by YouTube. The Downloads section is for audio files you already own.'],
           ['Is my data safe?', 'Tecat never sees your passwords. Without a Tecat account your library stays on your device. You can sign out and delete everything from Settings at any time.'],
-          ['Does it work with Discord?', 'Yes — connect your Discord account to see your servers, share songs and room invites into a channel, and (in the Windows/Linux app) show what you’re listening to on your profile.'],
+          ['Does it work with Discord?', 'Yes. Add a channel’s webhook link in Settings, and Tecat can post songs and room invites there. No Discord sign-in needed.'],
         ].map(([q, a]) => (
           <details key={q} className="faq-item glass-soft">
             <summary>{q}</summary>

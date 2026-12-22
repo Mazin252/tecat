@@ -29,7 +29,7 @@ export function trackMenu(t: Track, extra: MenuItem[] = []): MenuItem[] {
     },
     { label: fav ? 'Remove from favorites' : 'Add to favorites', icon: fav ? <IHeartFill size={16} /> : <IHeart size={16} />, onSelect: () => toggleFavorite(t) },
     { divider: true, label: '' },
-    { label: 'Share to Discord', icon: <IDiscord size={16} />, onSelect: () => shareTrackToDiscord(t), disabled: t.source !== 'youtube' },
+    ...(s.secrets.webhook ? [{ label: 'Share to Discord', icon: <IDiscord size={16} />, onSelect: () => shareTrackToDiscord(t), disabled: t.source !== 'youtube' }] : []),
     { label: 'Copy link', icon: <ILink size={16} />, onSelect: () => url && copyText(url), disabled: !url },
     { label: 'Open on YouTube Music', icon: <IExternal size={16} />, onSelect: () => url && window.open(url, '_blank', 'noopener'), disabled: !url },
   ];

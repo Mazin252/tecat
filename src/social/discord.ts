@@ -7,7 +7,7 @@ import { isServerMode, serverMe, startServerLogin, serverDisconnect, api as serv
 //    https://discord.com/developers/docs/resources/webhook#execute-webhook
 //  • Deep links that open the official Discord app for channels, voice and messaging.
 // No user-account automation ("self-bots") and no unofficial gateways.
-import { getState, setState, toast, logDiag, type DiscordGuild, type DiscordUser } from '../core/store';
+import { getState, setState, toast, logDiag, useApp, type DiscordGuild, type DiscordUser } from '../core/store';
 import { deleteSecret, getSecret, setSecret } from '../core/vault';
 import { isDiscordClientId, isDiscordWebhookUrl } from '../core/validate';
 
@@ -25,6 +25,9 @@ export const redirectUri = () => `${window.location.origin}/community`;
 
 /** Whether "Connect Discord" can work in this copy of Tecat. */
 export const discordLoginAvailable = () => (isServerMode() ? !!serverMe()?.configured.discord : isDiscordClientId(discordClientId()));
+
+/** Hides everything about Discord accounts when this site's owner hasn't set Discord up. */
+export const useDiscordOn = () => useApp((s) => s.cloud.mode !== 'server' || !!s.cloud.me?.configured.discord);
 
 export function startDiscordLogin() {
   if (isServerMode()) {

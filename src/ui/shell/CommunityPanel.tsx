@@ -11,7 +11,7 @@ import { RoomChat, useUnread } from '../RoomChat';
 import { useNowPlaying } from './Player';
 import { trackMenu } from '../TrackList';
 import { playTracks } from '../../music/controller';
-import { avatarUrl } from '../../social/discord';
+import { avatarUrl, useDiscordOn } from '../../social/discord';
 
 export function usePanelMode(): 'room' | 'nowplaying' | 'recent' {
   const room = useApp((s) => !!s.room);
@@ -118,6 +118,7 @@ function IdlePanel() {
   const user = useApp((s) => s.discord.user);
   const engine = useApp((s) => s.player.engine);
   const inRoom = useApp((s) => !!s.room);
+  const discordOn = useDiscordOn();
   const recent: typeof history = [];
   const seen = new Set<string>();
   for (let i = history.length - 1; i >= 0 && recent.length < 6; i--) {
@@ -156,7 +157,7 @@ function IdlePanel() {
         </button>
       </div>}
 
-      {!user && (
+      {!user && discordOn && (
         <button className="cp-discord" onClick={() => navigate('/community')}>
           <IDiscord size={18} /> Connect Discord to see your servers
         </button>

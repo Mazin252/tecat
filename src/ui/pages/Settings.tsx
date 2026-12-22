@@ -1,7 +1,7 @@
 import { ConnectLibrary, NeedsGoogleReview } from '../ImportMusic';
 import { regionCode } from '../../music/recommend';
 import { BUILD_GOOGLE_CLIENT_ID, BUILD_DISCORD_CLIENT_ID } from '../../config';
-import { discordLoginAvailable } from '../../social/discord';
+import { discordLoginAvailable, useDiscordOn } from '../../social/discord';
 import { CloudAccount } from '../CloudAccount';
 import { useEffect, useRef, useState } from 'react';
 import { useApp, updateSettings, toast, setState, type ThemeMode } from '../../core/store';
@@ -22,6 +22,7 @@ export default function Settings() {
   const s = useApp((x) => x.settings);
   const secrets = useApp((x) => x.secrets);
   const discord = useApp((x) => x.discord);
+  const discordOn = useDiscordOn();
   const google = useApp((x) => x.google);
   const presence = useApp((x) => x.presence);
   const [confirmWipe, setConfirmWipe] = useState(false);
@@ -83,8 +84,8 @@ export default function Settings() {
       </section>
 
       <section className="glass-soft pad-lg">
-        <SectionHead kicker="Accounts" title="Discord" />
-        <Field label="Discord application ID" hint={<>Create an application at discord.com/developers → OAuth2 and add this redirect: <button className="link-btn inline" onClick={() => copyText(redirectUri())}>{redirectUri()}</button></>}>
+        <SectionHead kicker={discordOn ? 'Accounts' : 'Optional'} title={discordOn ? 'Discord' : 'Share to a Discord channel'} />
+        {discordOn && <><Field label="Discord application ID" hint={<>Create an application at discord.com/developers → OAuth2 and add this redirect: <button className="link-btn inline" onClick={() => copyText(redirectUri())}>{redirectUri()}</button></>}>
           <input className={cls('field', s.discordClientId && !isDiscordClientId(s.discordClientId) && 'invalid')} value={s.discordClientId} inputMode="numeric" placeholder={BUILD_DISCORD_CLIENT_ID ? 'Built-in (leave empty)' : '123456789012345678'} onChange={(e) => updateSettings({ discordClientId: e.target.value.trim() })} />
         </Field>
         <div className="row-gap">
@@ -101,7 +102,7 @@ export default function Settings() {
             </button>
           )}
           {discord.error && <span className="warn small">{discord.error}</span>}
-        </div>
+        </div></>}
         <SecretField
           label="Channel webhook (for sharing)"
           hint="In your Discord server: channel settings → Integrations → Webhooks → New Webhook → Copy URL. Anyone with this link can post to that channel, so it is stored encrypted."
@@ -111,7 +112,7 @@ export default function Settings() {
           invalidText="That isn’t a Discord webhook URL."
           extra={secrets.webhook && <button className="btn small ghost" onClick={() => postToWebhook({ title: 'Tecat is connected', description: 'Songs and room invites shared from Tecat will appear here.' })}>Send test</button>}
         />
-        <Toggle
+        {discordOn && <Toggle
           checked={s.presence}
           onChange={(v) => {
             updateSettings({ presence: v });
@@ -119,7 +120,7 @@ export default function Settings() {
           }}
           label="Show what I’m listening to on Discord (Rich Presence)"
           hint={presence.detail || 'Desktop app only.'}
-        />
+        />}
       </section>
 
       <section className="glass-soft pad-lg">

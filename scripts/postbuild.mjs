@@ -5,7 +5,7 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
-const pages = ['music', 'community', 'rooms', 'library', 'activity', 'downloads', 'settings', 'download', 'privacy'];
+const pages = ['music', 'explore', 'community', 'rooms', 'library', 'activity', 'downloads', 'settings', 'download', 'privacy'];
 const index = join(root, 'index.html');
 if (!existsSync(index)) {
   console.error('postbuild: dist/index.html is missing');

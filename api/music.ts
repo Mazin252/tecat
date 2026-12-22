@@ -106,16 +106,20 @@ export function readQueue(data: any): { songs: MusicTrack[]; notMusic: string[] 
     const v = c.playlistPanelVideoRenderer ?? c.playlistPanelVideoWrapperRenderer?.primaryRenderer?.playlistPanelVideoRenderer;
     if (!v?.videoId || seen.has(v.videoId)) continue;
     seen.add(v.videoId);
-    const type = walk(v.navigationEndpoint, 'musicVideoType')[0];
-    const title = text(v.title);
-    const by = byline(v.longBylineText?.runs);
-    if (!title || !(OFFICIAL.has(type) || type === UGC)) {
-      notMusic.push(v.videoId);
-      continue;
-    }
-    songs.push({ id: `yt:${v.videoId}`, source: 'youtube', videoId: v.videoId, title, artist: by.artist || 'Unknown artist', album: by.album, channelId: by.channelId, artwork: art(v.thumbnail), durationSec: seconds(text(v.lengthText)) });
+    const song = readSong(v);
+    if (song) songs.push(song);
+    else notMusic.push(v.videoId);
   }
   return { songs, notMusic };
+}
+
+/** A song in a YouTube Music queue, or null for an ordinary video. */
+function readSong(v: any): MusicTrack | null {
+  const type = walk(v.navigationEndpoint, 'musicVideoType')[0];
+  const title = text(v.title);
+  const by = byline(v.longBylineText?.runs);
+  if (!title || !(OFFICIAL.has(type) || type === UGC)) return null;
+  return { id: `yt:${v.videoId}`, source: 'youtube', videoId: v.videoId, title, artist: by.artist || 'Unknown artist', album: by.album, channelId: by.channelId, artwork: art(v.thumbnail), durationSec: seconds(text(v.lengthText)) };
 }
 
 async function classify(ids: string[]): Promise<{ songs: MusicTrack[]; notMusic: string[]; missing: string[] }> {
@@ -287,10 +291,66 @@ async function charts(region: string) {
   return playlist(pick.id);
 }
 
+/** Songs like this one: the radio YouTube Music itself builds from a song. */
+async function radio(id: string) {
+  const yt = await client();
+  const r: any = await yt.actions.execute('/next', { videoId: id, playlistId: `RDAMVM${id}`, isAudioOnly: true, client: 'YTMUSIC', parse: false } as any);
+  return { tracks: readRadio(r.data) };
+}
+export function readRadio(data: any): MusicTrack[] {
+  const seen = new Set<string>();
+  const out: MusicTrack[] = [];
+  for (const c of walk(data, 'playlistPanelRenderer').flatMap((p) => p?.contents ?? [])) {
+    const v = c.playlistPanelVideoRenderer ?? c.playlistPanelVideoWrapperRenderer?.primaryRenderer?.playlistPanelVideoRenderer;
+    if (!v?.videoId || seen.has(v.videoId)) continue;
+    seen.add(v.videoId);
+    const song = readSong(v);
+    if (song) out.push(song);
+  }
+  return out;
+}
+
+const browse = async (body: object): Promise<any> => ((await (await client()).actions.execute('/browse', { ...body, client: 'YTMUSIC', parse: false } as any)) as any).data;
+
+/** An album or playlist tile. */
+function tile(c: any): Summary | null {
+  const id = bare(c?.navigationEndpoint?.browseEndpoint?.browseId ?? '');
+  const title = text(c?.title);
+  if (!title || !LIST.test(id)) return null;
+  const by = text(c.subtitle).split(' • ').slice(1).join(' • ');
+  return { id, title, owner: by, artwork: art(walk(c.thumbnailRenderer, 'thumbnails')[0]) };
+}
+const tiles = (data: any) => {
+  const seen = new Set<string>();
+  return walk(data, 'musicTwoRowItemRenderer').map(tile).filter((t): t is Summary => !!t && !seen.has(t.id) && !!seen.add(t.id));
+};
+
+/** Moods and genres, in the groups YouTube Music uses. */
+async function moods() {
+  const groups = walk(await browse({ browseId: 'FEmusic_moods_and_genres' }), 'gridRenderer').map((g) => ({
+    title: text(walk(g.header, 'title')[0]),
+    items: walk(g.items, 'musicNavigationButtonRenderer')
+      .map((b) => ({ title: text(b.buttonText), params: String(b.clickCommand?.browseEndpoint?.params ?? ''), color: `#${((b.solid?.leftStripeColor ?? 0x7c3aed) & 0xffffff).toString(16).padStart(6, '0')}` }))
+      .filter((b) => b.title && MOOD.test(b.params)),
+  }));
+  return { groups: groups.filter((g) => g.items.length) };
+}
+
+async function mood(params: string) {
+  const data = await browse({ browseId: 'FEmusic_moods_and_genres_category', params });
+  const shelves = [...walk(data, 'musicCarouselShelfRenderer'), ...walk(data, 'gridRenderer')];
+  const sections = shelves.map((s) => ({ title: text(walk(s.header, 'title')[0]) || 'Playlists', lists: tiles(s) })).filter((s) => s.lists.length);
+  if (!sections.length) throw new ApiError(404, 'no_mood', 'Nothing to show here right now.');
+  return { sections };
+}
+
+const newAlbums = async () => ({ lists: tiles(await browse({ browseId: 'FEmusic_new_releases_albums' })).slice(0, 60) });
+
 // ---------------- HTTP ----------------
 const NATIVE_APPS = ['tauri://localhost', 'http://tauri.localhost', 'https://tauri.localhost'];
 const VIDEO = /^[\w-]{11}$/;
 const CHANNEL = /^UC[\w-]{22}$/;
+const MOOD = /^[\w-]{8,80}={0,2}$/;
 const LIST = /^(?:(?:PL|OL|UU|RD|VL)[\w-]{2,80}|MPREb_[\w-]{5,40})$/;
 
 function ids(raw: string | null, re: RegExp, max: number): string[] {
@@ -327,6 +387,17 @@ async function run(q: URLSearchParams): Promise<[unknown, number]> {
       if (!/^[A-Z]{2}$/.test(r)) throw new ApiError(400, 'bad_region', 'Use a two-letter country code.');
       return [await charts(r), 3 * 3600];
     }
+    case 'radio':
+      return [await radio(ids(q.get('id'), VIDEO, 1)[0]), 6 * 3600];
+    case 'moods':
+      return [await moods(), 86400];
+    case 'mood': {
+      const p = q.get('params') ?? '';
+      if (!MOOD.test(p)) throw new ApiError(400, 'bad_mood', 'That category doesn’t exist.');
+      return [await mood(p), 6 * 3600];
+    }
+    case 'new':
+      return [await newAlbums(), 6 * 3600];
     default:
       throw new ApiError(404, 'unknown_op', 'Unknown request.');
   }

@@ -5,7 +5,7 @@ import { getState, setState, subscribe, type Settings, type AppState } from './s
 import { api, isServerMode, serverMe } from './server';
 import type { HistoryEntry, Playlist, Track } from '../music/types';
 
-const SYNCED_SETTINGS: (keyof Settings)[] = ['theme', 'accent', 'glass', 'blur', 'reducedMotion', 'lowPerf', 'dynamicColor', 'lyrics', 'resumeOnReturn', 'trendingRegion', 'displayName', 'communityPanel', 'notifications'];
+const SYNCED_SETTINGS: (keyof Settings)[] = ['theme', 'accent', 'glass', 'blur', 'reducedMotion', 'lowPerf', 'dynamicColor', 'lyrics', 'resumeOnReturn', 'autoplay', 'trendingRegion', 'displayName', 'communityPanel', 'notifications'];
 
 interface CloudData {
   favorites: Track[];

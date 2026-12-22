@@ -7,12 +7,15 @@ import type { Track, HistoryEntry } from './types';
 import { getState, setState, toast, logDiag } from '../core/store';
 import { updatePresence } from '../social/presence';
 import { roomHooks } from '../social/roomBridge';
+import { radio } from './ytmusic';
 
 let tickTimer: ReturnType<typeof setInterval> | null = null;
 let listenedThisTrack = 0;
 let lastTickAt = 0;
 let historyTrack: Track | null = null;
 let historyStartedAt = 0;
+/** Songs in a row that would not play. */
+let failures = 0;
 
 function setPlayer(p: Partial<ReturnType<typeof getState>['player']>) {
   setState((s) => ({ player: { ...s.player, ...p } }));
@@ -23,6 +26,7 @@ engine.bind({
   onReady: () => setPlayer({ ytReady: true }),
   onPlaying: (playing) => {
     setPlayer({ playing, error: null });
+    if (playing) failures = 0;
     if (playing) startTick();
     else stopTick();
     syncMediaSession();
@@ -46,9 +50,14 @@ engine.bind({
     logDiag('error', `player: ${message}`);
     setPlayer({ error: message, playing: false, buffering: false });
     toast('Playback problem', message, 'error');
-    if (fatal && !roomHooks.inRoom() && getState().queue.tracks.length > 1) setTimeout(() => advance(true), 1500);
+    // Move on to the next song, but never go round and round a list that can't play.
+    const failed = Q.current(getState().queue)?.id;
+    if (fatal && !roomHooks.inRoom() && getState().queue.tracks.length > 1 && ++failures <= 5)
+      setTimeout(() => !roomHooks.inRoom() && Q.current(getState().queue)?.id === failed && advance(), 1500);
   },
 });
+// The player starts at the volume that was saved last time.
+engine.setVolume(getState().player.volume);
 
 function startTick() {
   if (tickTimer) return;
@@ -150,6 +159,7 @@ export function playTracks(tracks: Track[], start = 0) {
     toast('You are in a listening room', 'Add songs to the room queue instead, or leave the room to play on your own.');
     return;
   }
+  failures = 0;
   setState((s) => ({ queue: Q.playList(s.queue, tracks, start) }));
   loadCurrent(true);
 }
@@ -169,6 +179,7 @@ export function advance(auto = false) {
     commitHistory();
     engine.pause();
     setPlayer({ playing: false });
+    if (getState().settings.autoplay) keepPlaying();
     return;
   }
   setState({ queue });
@@ -178,6 +189,40 @@ export function advance(auto = false) {
     return;
   }
   loadCurrent(true);
+}
+
+/** Songs like this one from YouTube Music's own radio. */
+async function similarTo(t: Track | null): Promise<Track[]> {
+  return t?.source === 'youtube' && t.videoId ? (await radio(t.videoId)).tracks : [];
+}
+
+/** The queue ran out: carry on with songs like the last one. */
+async function keepPlaying() {
+  const last = Q.current(getState().queue);
+  const more = await similarTo(last).catch(() => []);
+  const { queue } = getState();
+  // Something else may have started, or been queued, in the meantime.
+  if (!last || Q.current(queue)?.id !== last.id || queue.index !== queue.tracks.length - 1 || getState().player.playing || roomHooks.inRoom()) return;
+  const have = new Set(queue.tracks.map((t) => t.id));
+  const fresh = more.filter((t) => !have.has(t.id));
+  if (!fresh.length) return;
+  setState({ queue: Q.enqueue(queue, fresh) });
+  advance(true);
+}
+
+/** Play a song and fill the queue with songs like it. */
+export async function startRadio(t: Track) {
+  const inRoom = roomHooks.inRoom();
+  if (!inRoom && Q.current(getState().queue)?.id === t.id && getState().player.playing) setState((s) => ({ queue: Q.playList(s.queue, [t], 0) }));
+  else playTracks([t]);
+  if (inRoom) return;
+  const more = await similarTo(t).catch((e) => (toast('Radio didn’t start', (e as Error).message, 'error'), []));
+  const { queue } = getState();
+  if (Q.current(queue)?.id !== t.id || queue.tracks.length !== 1) return; // the person moved on
+  const fresh = more.filter((x) => x.id !== t.id);
+  if (!fresh.length) return;
+  setState({ queue: Q.enqueue(queue, fresh) });
+  toast('Radio started', `${fresh.length} songs like ${t.title}`, 'success', t.artwork);
 }
 
 export function previous() {
@@ -282,8 +327,8 @@ export function installMediaSession() {
       /* unsupported action */
     }
   };
-  set('play', () => togglePlay());
-  set('pause', () => togglePlay());
+  set('play', () => !getState().player.playing && togglePlay());
+  set('pause', () => getState().player.playing && togglePlay());
   set('nexttrack', () => advance());
   set('previoustrack', () => previous());
   set('seekto', (d) => d.seekTime !== undefined && seek(d.seekTime));

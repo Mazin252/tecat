@@ -2,8 +2,8 @@
 // (e.g. /music?artist=UC…) so every page exists as a static file.
 import { useSyncExternalStore } from 'react';
 
-export type Route = '/' | '/music' | '/community' | '/rooms' | '/library' | '/activity' | '/downloads' | '/settings' | '/download' | '/privacy';
-export const ROUTES: Route[] = ['/', '/music', '/community', '/rooms', '/library', '/activity', '/downloads', '/settings', '/download', '/privacy'];
+export type Route = '/' | '/music' | '/explore' | '/community' | '/rooms' | '/library' | '/activity' | '/downloads' | '/settings' | '/download' | '/privacy';
+export const ROUTES: Route[] = ['/', '/music', '/explore', '/community', '/rooms', '/library', '/activity', '/downloads', '/settings', '/download', '/privacy'];
 
 const listeners = new Set<() => void>();
 let snapshot = location.pathname + location.search;

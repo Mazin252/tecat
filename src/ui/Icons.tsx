@@ -72,6 +72,7 @@ export const IExternal = mk(<><path d="M14 4h6v6M20 4l-8.5 8.5" /><path d="M18 1
 export const IShield = mk(<><path d="M12 3.5 5 6.5v5c0 4.3 3 7.6 7 9 4-1.4 7-4.7 7-9v-5Z" /><path d="m9 12 2.2 2.2L15.5 10" /></>);
 export const IMenu = mk(<path d="M4 7h16M4 12h16M4 17h16" />);
 export const IPanel = mk(<><rect x="3" y="4.5" width="18" height="15" rx="2.5" /><path d="M15 4.5v15" /></>);
+export const ICompass = mk(<><circle cx="12" cy="12" r="9" /><path d="M15.5 8.5l-2 5-5 2 2-5z" /></>);
 export const IWave = mk(<path d="M4 10v4M8 7v10M12 4v16M16 8v8M20 11v2" />);
 export const IGoogle = ({ size = 20, ...p }: P) => (
   <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden {...p}>

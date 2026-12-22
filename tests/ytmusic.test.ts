@@ -5,7 +5,7 @@ import { zipSync, strToU8 } from 'fflate';
 const memory = new Map<string, string>();
 vi.stubGlobal('localStorage', { getItem: (k: string) => memory.get(k) ?? null, setItem: (k: string, v: string) => void memory.set(k, v), removeItem: (k: string) => void memory.delete(k), key: () => null, length: 0, clear: () => memory.clear() });
 
-const { readQueue, GET } = await import('../api/music');
+const { readQueue, readRadio, GET } = await import('../api/music');
 const { applyRemote, importFromLink, syncPlaylist } = await import('../src/music/importer');
 const { parseCsv, addFile, cleanNames, readTakeout, importTakeout } = await import('../src/music/takeout');
 const { getState, setState } = await import('../src/core/store');
@@ -34,6 +34,16 @@ afterEach(() => vi.stubGlobal('fetch', undefined));
 describe('YouTube Music only', () => {
   const panel = (videoId: string, type: string, title?: string) => ({
     content: { playlistPanelVideoRenderer: { videoId, ...(title && { title: { runs: [{ text: title }] }, longBylineText: { runs: [{ text: 'Artist', navigationEndpoint: { browseEndpoint: { browseId: 'UCabc' } } }, { text: ' • ' }, { text: 'Album', navigationEndpoint: { browseEndpoint: { browseId: 'MPREb_1' } } }] }, lengthText: { runs: [{ text: '3:07' }] } }), navigationEndpoint: { watchEndpoint: { watchEndpointMusicSupportedConfigs: { watchEndpointMusicConfig: { musicVideoType: type } } } } } },
+  });
+  it('reads a song radio: songs only, each once, also when a song is paired with its video', () => {
+    const song = panel(id(1), 'MUSIC_VIDEO_TYPE_ATV', 'Audio').content;
+    const paired = { playlistPanelVideoWrapperRenderer: { primaryRenderer: panel(id(2), 'MUSIC_VIDEO_TYPE_ATV', 'Paired').content, counterpart: [{ counterpartRenderer: panel(id(9), 'MUSIC_VIDEO_TYPE_OMV', 'Its video').content }] } };
+    const r = readRadio({ tab: { playlistPanelRenderer: { contents: [song, song, paired, panel(id(3), 'MUSIC_VIDEO_TYPE_PODCAST_EPISODE', 'Talk').content, { automixPreviewVideoRenderer: {} }] } } });
+    expect(r.map((t) => t.title)).toEqual(['Audio', 'Paired']);
+  });
+  it('refuses malformed radio and mood requests without asking YouTube Music', async () => {
+    for (const q of ['op=radio&id=nope', 'op=radio', 'op=mood', 'op=mood&params=../x%20y'])
+      expect((await GET(new Request(`http://localhost/api/music?${q}`))).status, q).toBe(400);
   });
   it('keeps official songs, music videos and uploaded songs; drops ordinary videos', () => {
     const r = readQueue({ queueDatas: [panel(id(1), 'MUSIC_VIDEO_TYPE_ATV', 'Audio'), panel(id(2), 'MUSIC_VIDEO_TYPE_OMV', 'Video'), panel(id(3), 'MUSIC_VIDEO_TYPE_UGC', 'Cover'), panel(id(4), 'MUSIC_VIDEO_TYPE_UGC'), panel(id(5), 'MUSIC_VIDEO_TYPE_PODCAST_EPISODE', 'Talk show')] });

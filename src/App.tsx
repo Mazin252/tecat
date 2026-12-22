@@ -15,6 +15,7 @@ import { navigate } from './ui/router';
 const pages = {
   '/': lazy(() => import('./ui/pages/Home')),
   '/music': lazy(() => import('./ui/pages/Music')),
+  '/explore': lazy(() => import('./ui/pages/Explore')),
   '/community': lazy(() => import('./ui/pages/Community')),
   '/rooms': lazy(() => import('./ui/pages/Rooms')),
   '/library': lazy(() => import('./ui/pages/Library')),
@@ -106,8 +107,8 @@ export default function App() {
     const r = document.documentElement.classList;
     r.toggle('has-panel', showPanel);
     r.toggle('has-video', hasVideo);
-    // In the Now playing panel the official video sits at the top of the panel.
-    r.toggle('panel-np', showPanel && panelMode === 'nowplaying');
+    // In the Now playing and Chat panels the official video sits at the top.
+    r.toggle('panel-np', showPanel && panelMode !== 'recent');
   }, [showPanel, hasVideo, panelMode]);
 
   // VideoDock keeps the same position in the tree in every mode, so the

@@ -53,6 +53,30 @@ export const artist = (id: string, signal?: AbortSignal) => get<MusicArtist>({ o
 export const artistByName = (name: string, signal?: AbortSignal) => get<MusicArtist>({ op: 'artist', name }, signal);
 export const charts = (region: string, signal?: AbortSignal) => get<MusicPlaylist>({ op: 'charts', region }, signal);
 
+/** Answers kept while the app is open, so going back to a page is instant. */
+const kept = new Map<string, Promise<unknown>>();
+function keep<T>(params: Record<string, string>): Promise<T> {
+  const key = JSON.stringify(params);
+  let p = kept.get(key) as Promise<T> | undefined;
+  if (!p) {
+    p = get<T>(params);
+    if (kept.size > 60) kept.clear();
+    kept.set(key, p);
+    p.catch(() => kept.delete(key));
+  }
+  return p;
+}
+export interface Mood {
+  title: string;
+  params: string;
+  color: string;
+}
+/** Songs like this one, starting with the song itself. */
+export const radio = (videoId: string) => keep<{ tracks: Track[] }>({ op: 'radio', id: videoId });
+export const moods = () => keep<{ groups: { title: string; items: Mood[] }[] }>({ op: 'moods' });
+export const mood = (params: string) => keep<{ sections: { title: string; lists: PlaylistSummary[] }[] }>({ op: 'mood', params });
+export const newAlbums = () => keep<{ lists: PlaylistSummary[] }>({ op: 'new' });
+
 /** Run `job` over chunks of a list, a few at a time. */
 async function inChunks<T, R>(list: T[], size: number, job: (chunk: T[]) => Promise<R>, onDone?: (done: number) => void): Promise<R[]> {
   const chunks: T[][] = [];

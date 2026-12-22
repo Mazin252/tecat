@@ -106,7 +106,9 @@ class AudioEngine {
           const player: YTPlayer = new window.YT!.Player(host, {
             width: '100%',
             height: '100%',
-            playerVars: { autoplay: 0, controls: 1, playsinline: 1, rel: 0, origin: window.location.origin, enablejsapi: 1 },
+            // Tecat has its own controls, so YouTube's button bar is switched off with its
+            // official options. The video itself stays visible and clickable (ads, "Skip").
+            playerVars: { autoplay: 0, controls: 0, disablekb: 1, fs: 0, iv_load_policy: 3, playsinline: 1, rel: 0, origin: window.location.origin, enablejsapi: 1 },
             events: {
               onReady: () => {
                 this.yt = player;

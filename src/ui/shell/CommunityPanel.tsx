@@ -4,11 +4,10 @@ import { LyricsView, ArtistAbout, UpNext } from '../NowPlayingViews';
 import { toggleFavorite } from '../../music/controller';
 import type { Track } from '../../music/types';
 import { Artwork, Avatar, openMenuAt } from '../common';
-import { clockTime, timeAgo, cls } from '../util';
-import { IClose, ISend, ISmile, IPlus, IRooms, IDiscord, IHeart, IHeartFill } from '../Icons';
-import { roomActions, selfId } from '../../social/rooms';
-import { REACTIONS } from '../../core/validate';
-import { navigate } from '../router';
+import { timeAgo, cls } from '../util';
+import { IClose, IPlus, IRooms, IDiscord, IHeart, IHeartFill } from '../Icons';
+import { navigate, useLocation } from '../router';
+import { RoomChat, useUnread } from '../RoomChat';
 import { useNowPlaying } from './Player';
 import { trackMenu } from '../TrackList';
 import { playTracks } from '../../music/controller';
@@ -18,18 +17,22 @@ export function usePanelMode(): 'room' | 'nowplaying' | 'recent' {
   const room = useApp((s) => !!s.room);
   const view = useApp((s) => s.panelView);
   const t = useNowPlaying();
-  if (room && view !== 'nowplaying') return 'room';
+  // The Rooms page has the chat itself, so the panel shows the song there.
+  const onPage = useLocation().path === '/rooms';
+  if (room && view === 'auto' && !onPage) return 'room';
   if (t && view !== 'activity') return 'nowplaying';
-  return room ? 'room' : 'recent';
+  return room && !onPage ? 'room' : 'recent';
 }
 
 export function CommunityPanel({ onClose }: { onClose: () => void }) {
   const room = useApp((s) => !!s.room);
   const t = useNowPlaying();
   const mode = usePanelMode();
-  const otherLabel = room ? 'Room' : 'Recent';
+  const unread = useUnread();
+  const onPage = useLocation().path === '/rooms';
+  const otherLabel = room && !onPage ? 'Chat' : 'Recent';
   return (
-    <aside className="community glass" aria-label={mode === 'room' ? 'Room activity' : mode === 'nowplaying' ? 'Now playing' : 'Recently played'}>
+    <aside className="community glass" aria-label={mode === 'room' ? 'Room chat' : mode === 'nowplaying' ? 'Now playing' : 'Recently played'}>
       <div className="cp-head">
         {t ? (
           <div className="cp-tabs" role="tablist">
@@ -38,16 +41,17 @@ export function CommunityPanel({ onClose }: { onClose: () => void }) {
             </button>
             <button role="tab" aria-selected={mode !== 'nowplaying'} className={cls(mode !== 'nowplaying' && 'on')} onClick={() => setState({ panelView: 'activity' })}>
               {otherLabel}
+              {otherLabel === 'Chat' && unread > 0 && <em className="cp-badge">{unread > 99 ? '99+' : unread}</em>}
             </button>
           </div>
         ) : (
-          <h3>{room ? 'Room Activity' : 'Recently Played'}</h3>
+          <h3>{mode === 'room' ? 'Room chat' : 'Recently Played'}</h3>
         )}
         <button className="icon-btn" onClick={onClose} aria-label="Hide panel">
           <IClose size={16} />
         </button>
       </div>
-      {mode === 'room' ? <RoomFeed /> : mode === 'nowplaying' && t ? <NowPlayingPanel t={t} /> : <IdlePanel />}
+      {mode === 'room' ? <RoomPanel /> : mode === 'nowplaying' && t ? <NowPlayingPanel t={t} /> : <IdlePanel />}
     </aside>
   );
 }
@@ -98,67 +102,12 @@ function NowPlayingPanel({ t }: { t: Track }) {
   );
 }
 
-function RoomFeed() {
-  const room = useApp((s) => s.room)!;
-  const [text, setText] = useState('');
-  const listRef = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const el = listRef.current;
-    if (el && el.scrollHeight - el.scrollTop - el.clientHeight < 160) el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' });
-  }, [room.feed.length]);
-  const send = () => {
-    const v = text.trim();
-    if (!v) return;
-    roomActions.chat(v);
-    setText('');
-  };
+function RoomPanel() {
+  const video = useApp((s) => s.player.engine === 'youtube');
   return (
     <>
-      <div className="feed" ref={listRef} role="log" aria-live="polite">
-        {room.feed.map((m) => {
-          const member = room.members[m.from];
-          const isDj = member?.isDj || m.from === room.hostId;
-          return m.kind === 'system' ? (
-            <div key={m.id} className="feed-sys">
-              <span>{m.text}</span>
-              <time>{clockTime(m.at)}</time>
-            </div>
-          ) : (
-            <div key={m.id} className={cls('feed-msg', m.from === selfId() && 'mine')}>
-              <Avatar src={member?.avatar} name={m.name} size={30} />
-              <div>
-                <div className="feed-top">
-                  <b>{m.name}</b>
-                  {isDj && <span className="dj-tag">DJ</span>}
-                  <time>{clockTime(m.at)}</time>
-                </div>
-                <div className="feed-text">{m.text}</div>
-              </div>
-            </div>
-          );
-        })}
-      </div>
-      <form
-        className="composer"
-        onSubmit={(e) => {
-          e.preventDefault();
-          send();
-        }}
-      >
-        <input value={text} onChange={(e) => setText(e.target.value)} placeholder="Message room" maxLength={500} aria-label="Message room" />
-        <button
-          type="button"
-          className="icon-btn"
-          aria-label="React to the current song"
-          disabled={!room.nowPlaying}
-          onClick={(e) => openMenuAt(e.currentTarget, REACTIONS.map((r) => ({ label: r, onSelect: () => roomActions.react(room.nowPlaying!.uid, r) })))}
-        >
-          <ISmile size={18} />
-        </button>
-        <button type="submit" className="icon-btn accent" aria-label="Send" disabled={!text.trim()}>
-          <ISend size={17} />
-        </button>
-      </form>
+      {video && <div className="np-video-space in-chat" aria-hidden />}
+      <RoomChat />
     </>
   );
 }
@@ -168,6 +117,7 @@ function IdlePanel() {
   const t = useNowPlaying();
   const user = useApp((s) => s.discord.user);
   const engine = useApp((s) => s.player.engine);
+  const inRoom = useApp((s) => !!s.room);
   const recent: typeof history = [];
   const seen = new Set<string>();
   for (let i = history.length - 1; i >= 0 && recent.length < 6; i--) {
@@ -195,7 +145,7 @@ function IdlePanel() {
         <p className="muted">Songs you play show up here.</p>
       )}
 
-      <div className="cp-cta glass-soft">
+      {!inRoom && <div className="cp-cta glass-soft">
         <IRooms size={20} />
         <div>
           <b>Listen together</b>
@@ -204,7 +154,7 @@ function IdlePanel() {
         <button className="btn small" onClick={() => navigate('/rooms?new=1')}>
           Start
         </button>
-      </div>
+      </div>}
 
       {!user && (
         <button className="cp-discord" onClick={() => navigate('/community')}>

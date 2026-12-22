@@ -75,6 +75,7 @@ export default function Settings() {
           label="Keep the music going in the background"
           hint="Music keeps playing when Tecat is minimised or you switch apps, and lock-screen and media keys keep working. Your own files always play in the background; if YouTube pauses a song on a phone while Tecat is hidden, Tecat continues it as soon as you come back."
         />
+        <Toggle checked={s.autoplay} onChange={(v) => updateSettings({ autoplay: v })} label="Keep playing similar songs" hint="When your queue ends, Tecat continues with songs like the last one, from YouTube Music’s own radio." />
         <Toggle checked={s.lyrics} onChange={(v) => updateSettings({ lyrics: v })} label="Show lyrics" hint="Time-synced lyrics from LRCLIB, a free and open lyrics database." />
         <Field label="Trending region" hint={`Country code for “Trending songs for you”. Empty = automatic (${regionCode()}).`}>
           <input className="field short" value={s.trendingRegion} maxLength={2} placeholder={regionCode()} onChange={(e) => updateSettings({ trendingRegion: e.target.value.toUpperCase().replace(/[^A-Z]/g, '') })} />

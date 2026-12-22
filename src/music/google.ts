@@ -138,10 +138,12 @@ const CACHE = 'tecat:v1:musicLibrary';
 
 /** Load profile + whole library. Uses a cached copy instantly, then refreshes. */
 export async function loadGoogle(fresh = false) {
+  let cachedAt = 0;
   if (!fresh) {
     try {
       const cached = JSON.parse(localStorage.getItem(CACHE) ?? 'null');
       if (cached) setG({ user: cached.user, playlists: cached.playlists ?? [], liked: cached.liked ?? [], artists: cached.artists ?? [] });
+      cachedAt = Number(cached?.at) || 0;
     } catch {
       /* ignore */
     }
@@ -162,13 +164,16 @@ export async function loadGoogle(fresh = false) {
     if (!t) return;
     auth = { token: t.accessToken };
   }
-  setG({ status: 'connecting', error: null });
+  // The saved library stays on screen; it is only read again when it is an hour old.
+  const age = Date.now() - cachedAt;
+  setG({ status: cachedAt ? 'connected' : 'connecting', error: null });
+  if (age >= 0 && age < 3600_000) return;
   try {
     const [user, { playlists, liked, artists }] = await Promise.all([myChannel(auth).catch(() => null), readLibrary(auth)]);
     const u = user ? { name: user.name, avatar: user.avatar ?? fallbackUser?.avatar, channelId: user.id } : fallbackUser;
     setG({ status: 'connected', user: u, playlists, liked, artists, error: null });
     try {
-      localStorage.setItem(CACHE, JSON.stringify({ user: u, playlists, liked, artists }));
+      localStorage.setItem(CACHE, JSON.stringify({ at: Date.now(), user: u, playlists, liked, artists }));
     } catch {
       /* storage full */
     }

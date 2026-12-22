@@ -21,6 +21,9 @@ interface Transport {
   close(): void;
 }
 
+/** How many chat views are on screen right now. */
+export const chatView = { open: 0 };
+
 let transport: Transport | null = null;
 let heartbeat: ReturnType<typeof setInterval> | null = null;
 let waitTimer: ReturnType<typeof setTimeout> | null = null;
@@ -114,6 +117,7 @@ function onRaw(raw: unknown) {
   // New member joined: host answers with the full state so they can catch up.
   if (e.type === 'join' && !s.room.members[e.member.id] && s.room.hostId === selfId()) setTimeout(sendSnapshot, 50);
   apply(e, false);
+  if (e.type === 'chat' && !chatView.open && s.room.members[e.from]) toast(s.room.members[e.from].name, e.text.slice(0, 140));
 }
 
 function sendSnapshot() {
@@ -147,7 +151,7 @@ function start(code: string, initial: RoomState | null) {
   const s = getState();
   // Own relay if set; otherwise the Tecat cloud relay when hosted; otherwise this device only.
   const relay = s.settings.relayUrl && isRelayUrl(s.settings.relayUrl) ? s.settings.relayUrl : isServerMode() ? (serverMe()?.rooms ?? `${location.origin.replace(/^http/, 'ws')}/api/rooms/ws`) : '';
-  setState({ room: initial ?? { ...createRoom(code, me(), 'Joining…', Date.now()), hostId: '' }, roomStatus: initial ? 'connected' : 'waiting', roomTransport: relay ? 'relay' : 'local', roomError: null });
+  setState({ room: initial ?? { ...createRoom(code, me(), 'Joining…', Date.now()), hostId: '' }, roomStatus: initial ? 'connected' : 'waiting', roomTransport: relay ? 'relay' : 'local', roomError: null, chatSeenAt: Date.now() });
   loadedUid = null;
   const connect = () => {
     transport = relay

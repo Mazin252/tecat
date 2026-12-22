@@ -101,6 +101,7 @@ function closeExpanded() {
 export function UpNext({ limit = 20 }: { limit?: number }) {
   const queue = useApp((s) => s.queue);
   const room = useApp((s) => s.room);
+  const autoplay = useApp((s) => s.settings.autoplay);
   if (room)
     return room.queue.length ? (
       <div className="upnext">
@@ -118,7 +119,7 @@ export function UpNext({ limit = 20 }: { limit?: number }) {
       <p className="muted">The room queue is empty.</p>
     );
   const next = queue.tracks.slice(queue.index + 1, queue.index + 1 + limit);
-  if (!next.length) return <p className="muted">Nothing queued. Tecat stops after this song.</p>;
+  if (!next.length) return <p className="muted">{autoplay ? 'Nothing queued. Similar songs play after this one.' : 'Nothing queued. Tecat stops after this song.'}</p>;
   return (
     <div className="upnext">
       {next.map((t, i) => (

@@ -3,8 +3,8 @@ import type { Track } from '../music/types';
 import { useApp, getState, setState } from '../core/store';
 import { Artwork, openMenu, openMenuAt, type MenuItem } from './common';
 import { fmtTime, cls } from './util';
-import { IHeart, IHeartFill, IMore, IPlay, IQueue, ILink, IExternal, IPlus, IRooms, IDiscord, IMusic, ITrash } from './Icons';
-import { addToQueue, playNextTrack, playTracks, toggleFavorite } from '../music/controller';
+import { IHeart, IHeartFill, IMore, IPlay, IQueue, ILink, IExternal, IPlus, IRooms, IDiscord, IMusic, ITrash, IWave } from './Icons';
+import { startRadio, addToQueue, playNextTrack, playTracks, toggleFavorite } from '../music/controller';
 import { addToPlaylist, createPlaylist } from '../music/library';
 import { copyText, shareTrackToDiscord, trackUrl } from '../social/share';
 import { roomActions } from '../social/rooms';
@@ -17,6 +17,7 @@ export function trackMenu(t: Track, extra: MenuItem[] = []): MenuItem[] {
   const items: MenuItem[] = [
     { label: 'Play now', icon: <IPlay size={16} />, onSelect: () => playTracks([t]) },
     { label: s.room ? 'Add to room queue' : 'Play next', icon: <IQueue size={16} />, onSelect: () => (s.room ? roomActions.add(t) : playNextTrack(t)) },
+    { label: 'Start radio', icon: <IWave size={16} />, onSelect: () => startRadio(t), disabled: !!s.room || t.source !== 'youtube' },
     { label: 'Add to queue', icon: <IPlus size={16} />, onSelect: () => addToQueue([t]), disabled: !!s.room },
     {
       label: 'Add to playlist',

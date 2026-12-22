@@ -116,7 +116,7 @@ export function TrackCard({ t, list, i, rank }: { t: Track; list: Track[]; i: nu
   );
 }
 
-function AlbumCard({ p }: { p: PlaylistSummary }) {
+export function AlbumCard({ p }: { p: PlaylistSummary }) {
   return (
     <button className="card" onClick={() => navigate(`/music?playlist=${p.id}`)}>
       <Artwork src={p.artwork} seed={p.title} className="card-art" radius={16} />

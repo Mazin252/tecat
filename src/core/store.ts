@@ -26,6 +26,8 @@ export interface Settings {
   sidebarCollapsed: boolean;
   lyrics: boolean;
   resumeOnReturn: boolean;
+  /** Keep playing similar songs when the queue ends. */
+  autoplay: boolean;
   trendingRegion: string;
 }
 
@@ -112,6 +114,8 @@ export interface AppState {
   roomStatus: 'idle' | 'connecting' | 'waiting' | 'connected' | 'error';
   roomTransport: 'local' | 'relay';
   roomError: string | null;
+  /** Time of the newest room message that has been on screen. */
+  chatSeenAt: number;
   toasts: Toast[];
   artColor: string | null;
   diagnostics: DiagEntry[];
@@ -140,6 +144,7 @@ export const defaultSettings: Settings = {
   sidebarCollapsed: false,
   lyrics: true,
   resumeOnReturn: true,
+  autoplay: true,
   trendingRegion: '',
 };
 
@@ -197,6 +202,7 @@ function initial(): AppState {
     roomStatus: 'idle',
     roomTransport: 'local',
     roomError: null,
+    chatSeenAt: 0,
     toasts: [],
     artColor: null,
     diagnostics: [],

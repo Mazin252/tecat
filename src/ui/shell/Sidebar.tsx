@@ -4,12 +4,14 @@ import { navigate, useLocation, type Route } from '../router';
 import { cls } from '../util';
 import { Avatar } from '../common';
 import { avatarUrl } from '../../social/discord';
-import { IHome, IMusic, ICommunity, IRooms, ILibrary, IActivity, IDownload, ISettings, ISearch, IChevronL, IPlus, IWave } from '../Icons';
+import { IHome, IMusic, ICommunity, IRooms, ILibrary, IActivity, IDownload, ISettings, ISearch, IChevronL, IPlus, IWave, ICompass } from '../Icons';
+import { useUnread } from '../RoomChat';
 import { createPlaylist } from '../../music/library';
 
 const NAV: { path: Route; label: string; icon: (p: { size?: number }) => React.ReactNode }[] = [
   { path: '/', label: 'Home', icon: IHome },
   { path: '/music', label: 'Music', icon: IMusic },
+  { path: '/explore', label: 'Explore', icon: ICompass },
   { path: '/community', label: 'Community', icon: ICommunity },
   { path: '/rooms', label: 'Listening Rooms', icon: IRooms },
   { path: '/library', label: 'Library', icon: ILibrary },
@@ -22,6 +24,7 @@ export function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle:
   const [q, setQ] = useState(params.get('q') ?? '');
   const playlists = useApp((s) => s.playlists);
   const room = useApp((s) => (s.room ? { code: s.room.code, name: s.room.name, n: Object.keys(s.room.members).length } : null));
+  const unread = useUnread();
   const discordUser = useApp((s) => s.discord.user);
   const discordStatus = useApp((s) => s.discord.status);
   useApp((s) => s.settings.displayName);
@@ -69,7 +72,7 @@ export function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle:
             >
               <Icon size={19} />
               <span>{label}</span>
-              {p === '/rooms' && room && <span className="nav-live">LIVE</span>}
+              {p === '/rooms' && room && (unread ? <span className="nav-live" aria-label={`${unread} new messages`}>{unread > 99 ? '99+' : unread}</span> : <span className="nav-live">LIVE</span>)}
             </a>
           ))}
         </nav>

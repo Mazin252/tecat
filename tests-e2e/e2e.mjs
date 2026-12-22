@@ -27,7 +27,7 @@ const server = createServer(async (req, res) => {
     const t = { id: 'yt:cccccccccc1', source: 'youtube', videoId: 'cccccccccc1', title: 'Chart Song', artist: 'Chart Artist', durationSec: 200 };
     const p = { id: 'OLAK5uy_abcdefghijkl', title: 'New Album', owner: 'Sample Artist', year: new Date().getFullYear() };
     res.writeHead(200, { 'content-type': 'application/json' });
-    return res.end(JSON.stringify({ id: 'PLc', title: 'Charts', owner: '', tracks: [t], removed: 0, truncated: false, songs: [t], artists: [], playlists: [p], albums: [p], singles: [p], info: { id: 'UC' + 'c'.repeat(22), name: 'Sample Artist' } }));
+    return res.end(JSON.stringify({ id: 'PLc', title: 'Charts', owner: '', tracks: [t], removed: 0, truncated: false, songs: [t], artists: [], playlists: [p], albums: [p], singles: [p], lists: [p], groups: [{ title: 'Genres', items: [{ title: 'Jazz', params: 'ggMPOg1uX1JOQWZF', color: '#7c3aed' }] }], sections: [{ title: 'Jazz hits', lists: [p] }], info: { id: 'UC' + 'c'.repeat(22), name: 'Sample Artist' } }));
   }
   let file = join(dist, path);
   if (!extname(file)) file = join(file, 'index.html');
@@ -51,6 +51,7 @@ const check = (name, ok, detail = '') => {
 
 const browser = await chromium.launch({ executablePath: browserPath, headless: true });
 const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+context.setDefaultTimeout(10_000);
 // Seed a little listening history so stats and "add songs" have content.
 await context.addInitScript(() => {
   if (localStorage.getItem('tecat:v1:history')) return;
@@ -85,7 +86,7 @@ try {
   const heap = await a.evaluate(() => performance.memory?.usedJSHeapSize ?? null);
   check('JS heap after launch measured', heap !== null, heap ? `${(heap / 1048576).toFixed(1)} MB` : 'not exposed');
 
-  for (const [path, label] of [['/music', 'Music'], ['/community', 'Community'], ['/library', 'Library'], ['/activity', 'Activity'], ['/downloads', 'Downloads'], ['/settings', 'Settings']]) {
+  for (const [path, label] of [['/music', 'Music'], ['/explore', 'Explore'], ['/community', 'Community'], ['/library', 'Library'], ['/activity', 'Activity'], ['/downloads', 'Downloads'], ['/settings', 'Settings']]) {
     await a.click(`a.nav-item[href="${path}"], a.profile-chip[href="${path}"]`);
     await a.waitForURL(`**${path}`);
     await a.waitForSelector('.page-title');
@@ -130,6 +131,27 @@ try {
   await b.press('.composer input', 'Enter');
   await a.waitForSelector('.feed-text:has-text("hello from B")', { timeout: 5000 });
   check('Room chat delivered', true);
+  await a.click('a.nav-item[href="/explore"]');
+  await a.waitForSelector('.community .chat .feed-text:has-text("hello from B")');
+  await a.click('.mood:has-text("Jazz")');
+  await a.waitForSelector('h2:has-text("Jazz hits")');
+  check('Explore opens a genre, with the room chat in the side panel', true);
+  await a.click('button[aria-label="Toggle community panel"]');
+  await b.fill('.composer input', 'are you there?');
+  await b.press('.composer input', 'Enter');
+  await a.waitForSelector('.nav-live:has-text("1")', { timeout: 5000 });
+  await a.waitForSelector('.toast:has-text("are you there?")', { timeout: 5000 });
+  check('A new message shows a badge and a notice while the chat is closed', true);
+  await a.click('button[aria-label="Toggle community panel"]');
+  await a.click('a.nav-item[href="/rooms"]');
+  await a.locator('.room-chat').scrollIntoViewIfNeeded();
+  await a.waitForSelector('.nav-live:has-text("LIVE")', { timeout: 5000 });
+  check('Reading the chat clears the badge', true);
+  await a.click('.composer button[aria-label="Emoji"]');
+  await a.click('.chat-emoji button >> nth=0');
+  await a.click('.composer button[aria-label="Send"]');
+  await b.waitForSelector('.feed-text:has-text("😀")', { timeout: 5000 });
+  check('Emoji can be sent', true);
 
   await a.click('.section-head button:has-text("Add songs")');
   await a.click('.pick button[aria-label^="Add Sample Song One"]');
@@ -148,6 +170,21 @@ try {
   check('Reaction counted on the other window', true);
   await a.waitForTimeout(400);
   await a.screenshot({ path: join(shots, 'room.png') });
+  await a.locator('.room-chat').scrollIntoViewIfNeeded();
+  await a.waitForTimeout(300);
+  await a.screenshot({ path: join(shots, 'room-chat.png') });
+  await b.setViewportSize({ width: 390, height: 844 });
+  await b.click('.composer input', { position: { x: 20, y: 10 }, force: true });
+  await b.focus('.composer input');
+  await b.waitForTimeout(900);
+  const covered = await b.evaluate(() => {
+    const c = document.querySelector('.composer').getBoundingClientRect();
+    const v = document.querySelector('.video-dock').getBoundingClientRect();
+    return c.bottom > v.top;
+  });
+  check('On a phone the video does not cover the message box', !covered);
+  await b.screenshot({ path: join(shots, 'room-chat-phone.png') });
+  await b.setViewportSize({ width: 1440, height: 900 });
 
   // Host leaves → B becomes host
   await a.click('button:has-text("Leave")');
@@ -189,7 +226,8 @@ try {
 
   check('No uncaught page errors', errors.length === 0, errors.slice(0, 3).join(' | '));
 } catch (e) {
-  check('E2E flow', false, String(e?.message ?? e).split('\n')[0]);
+  check('E2E flow', false, String(e?.message ?? e).split('\n').slice(0, 4).join(' ') + ' ' + errors.slice(0, 3).join(' | '));
+  await Promise.all(context.pages().map((p, i) => p.screenshot({ path: join(shots, `failure-${i}.png`) }).catch(() => undefined)));
 } finally {
   await browser.close();
   server.close();

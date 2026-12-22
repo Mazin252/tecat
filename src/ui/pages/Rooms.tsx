@@ -8,6 +8,7 @@ import { Artwork, Avatar, Empty, SectionHead, Badge, openMenuAt, Modal } from '.
 import { fmtTime, cls } from '../util';
 import { IRooms, IThumbUp, IThumbDown, ILink, IDiscord, IClose, ICrown, IMore, IPlus, IWave, ISearch } from '../Icons';
 import { copyText, shareRoomToDiscord } from '../../social/share';
+import { RoomChat } from '../RoomChat';
 import { Seekbar } from '../shell/Player';
 import { recentTracks } from '../../music/library';
 import { guildIconUrl } from '../../social/discord';
@@ -244,6 +245,13 @@ function RoomView() {
             )}
           </div>
         )}
+      </section>
+
+      <section>
+        <SectionHead title="Chat" />
+        <div className="room-chat glass-soft">
+          <RoomChat />
+        </div>
       </section>
 
       <section>

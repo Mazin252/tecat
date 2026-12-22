@@ -11,7 +11,7 @@ import { addToQueue, playTracks } from '../../music/controller';
 import { createPlaylist } from '../../music/library';
 import { copyText, playlistUrl, sharePlaylistToDiscord, artistUrl } from '../../social/share';
 import { recentTracks } from '../../music/library';
-import { IPlay, IShuffle, IMore, IDiscord, ILink, IExternal, IPlus, ISearch } from '../Icons';
+import { IPlay, IShuffle, IMore, IDiscord, ILink, IExternal, IPlus, ISearch, ICompass, IChevronR } from '../Icons';
 import { cls } from '../util';
 import type { PlaylistSummary } from '../../music/types';
 
@@ -58,6 +58,14 @@ function SearchView({ q }: { q: string }) {
       {!q && (
         <>
           <LinkBox />
+          <button className="explore-cta glass-soft" onClick={() => navigate('/explore')}>
+            <ICompass size={22} />
+            <span>
+              <b>Explore YouTube Music</b>
+              <em>New albums, moods and genres</em>
+            </span>
+            <IChevronR size={18} />
+          </button>
           <MoreFromYourArtists />
         </>
       )}

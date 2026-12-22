@@ -237,6 +237,9 @@ try {
     if (await n.locator('button:has-text("Connect Discord"), :text("Discord app ID"), :text("Discord application ID"), :text("Google or Discord")').count()) left.push(path);
     if (path === '/community') await n.screenshot({ path: join(shots, 'community-no-discord.png') });
   }
+  await n.goto(base + '/rooms');
+  await n.waitForSelector('.page-title');
+  check('Rooms page says friends can join from anywhere on the hosted site', (await n.locator(':text("Friends can join from any computer")').count()) > 0 && !(await n.locator(':text("on this device only")').count()));
   check('No Discord buttons when Discord is not set up', !left.length, left.join(', '));
   await c.close();
 

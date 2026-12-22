@@ -29,6 +29,7 @@ export default function Rooms() {
 function Lobby({ openNew, guild }: { openNew: boolean; guild: string | null }) {
   const guilds = useApp((s) => s.discord.guilds);
   const relay = useApp((s) => s.settings.relayUrl);
+  const hosted = useApp((s) => s.cloud.mode === 'server');
   const g = guilds.find((x) => x.id === guild);
   const [name, setName] = useState(g ? `${g.name} session` : 'Late night session');
   const [code, setCode] = useState('');
@@ -84,7 +85,11 @@ function Lobby({ openNew, guild }: { openNew: boolean; guild: string | null }) {
         </section>
         <section className="glass-soft pad-lg">
           <SectionHead title="How rooms connect" />
-          {relay ? (
+          {!relay && hosted ? (
+            <p className="muted small">
+              <Badge tone="ok">Online</Badge> Friends can join from any computer or phone with the code or invite link. No sign-in needed.
+            </p>
+          ) : relay ? (
             <p className="muted">
               <Badge tone="ok">Relay</Badge> Rooms go through your relay server, so friends on other computers can join.
             </p>
